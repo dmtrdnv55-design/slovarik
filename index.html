@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Словарик">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#3554ff">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Словарик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f4fb,#0c0f22);--card:light-dark(#fff,#161a35);--ink:light-dark(#121530,#eef0ff);--mute:light-dark(#5b6184,#a4a9cf);--line:light-dark(#e2e4f1,#2a2f57);--acc:#3554ff;--acc2:light-dark(#2340e6,#8da0ff);--hi:#ffd23f;--bad:light-dark(#e23b3b,#ff7474);--ok:light-dark(#0f9e6e,#3ddc9f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px}
+input,textarea,select{font-size:16px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--acc);color:#fff;padding:calc(env(safe-area-inset-top) + 18px) 0 22px}
+.top .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+#sync{font-size:13px;background:rgba(255,255,255,.16);color:#fff;padding:4px 12px;border-radius:99px;white-space:nowrap;min-height:32px}
+#sync.warn{background:var(--hi);color:#121530;font-weight:600}
+.stats{display:flex;gap:22px;margin:14px 0 16px;flex-wrap:wrap}
+.stats div{line-height:1.15}.stats b{display:block;font-size:28px;font-weight:800}.stats span{font-size:13px;opacity:.85}
+.tabs{display:flex;background:rgba(0,0,0,.18);border-radius:14px;padding:4px;margin-bottom:14px}
+.tabs button{flex:1;border-radius:11px;color:#fff;font-weight:600}
+.tabs button.on{background:#fff;color:var(--acc)}
+#add{display:flex;gap:8px}
+#add input{flex:1;width:auto;border:0;border-radius:14px;padding:14px;color:#121530;background:#fff}
+#add button{flex:none;background:var(--hi);color:#121530;font-weight:700;border-radius:14px;padding:0 16px;white-space:nowrap}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="row"><h1>Словарик</h1><button id="sync" data-act="settings">Загрузка…</button></div>
+  <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div><b id="sDue">0</b><span>повторить сегодня</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
+  <nav class="tabs"><button data-act="tab" data-tab="words" class="on">Слова</button><button data-act="tab" data-tab="train">Тренировка</button></nav>
+  <form id="add" autocomplete="off"><input id="q" placeholder="Новое слово" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"><button>Перевести</button></form>
+ </div>
+</header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+#draft{margin-top:16px}
+.dhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.dhead input.big{font-size:22px;font-weight:700;border:0;padding:4px 0;background:none}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0}
+label.l{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);border-radius:99px;padding:6px 14px;min-height:40px;background:var(--card)}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.b1{background:var(--acc);color:#fff;font-weight:700;border-radius:12px;padding:0 20px;flex:1}
+.b2{background:light-dark(#e9ebf7,#242a52);border-radius:12px;padding:0 18px;font-weight:600}
+.b3{color:var(--bad);font-weight:600;padding:0 12px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.load{display:flex;gap:10px;align-items:center;color:var(--mute)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--acc);animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.2;transform:scale(.6)}}
+.ic{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--acc2);flex:none}
+.ic:hover{background:light-dark(#eef0fb,#232850)}
+.ic svg{width:22px;height:22px}
+</style>
+<div class="wrap"><section id="draft" class="card" hidden></section></div>
+
+<style>
+main{padding:16px 0 40px}
+.filters{display:grid;gap:10px;margin-bottom:12px}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.scroll .chip{flex:none}
+#list{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+#list li{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 16px;border-top:1px solid var(--line);cursor:pointer}
+#list li:first-child{border-top:0}
+.wt{flex:1}
+.wt b{font-size:18px}.ipa{color:var(--mute);font-size:14px;margin-left:6px}.pos{font-size:12px;color:var(--acc2);margin-left:6px}
+.tr{color:var(--mute);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv{display:flex;gap:2px;flex:none}.lv i{width:5px;height:16px;border-radius:2px;background:var(--line)}.lv i.f{background:var(--acc)}
+.empty{text-align:center;padding:36px 16px;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:4px}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600;padding:10px 0}
+textarea{min-height:120px}
+</style>
+<main id="pWords" class="wrap">
+ <div class="filters">
+  <input id="search" type="search" placeholder="Поиск по словам и переводам" autocapitalize="none">
+  <div class="scroll" id="sets"></div>
+ </div>
+ <ul id="list"></ul>
+ <div class="empty" id="empty" hidden><b>Пока пусто</b>Впиши слово сверху — перевод, транскрипция и пример подтянутся сами.</div>
+ <details>
+  <summary>Импорт и экспорт</summary>
+  <p class="note">По одному слову в строке: <code>word — перевод</code>, <code>word;перевод</code> или через Tab (можно вставить колонки из таблицы).</p>
+  <textarea id="imp" placeholder="reluctant — неохотный&#10;to give up;сдаваться"></textarea>
+  <label class="l" for="impSet">В набор</label><input id="impSet" list="setlist" placeholder="Общий">
+  <div class="btns"><button class="b1" data-act="import">Импортировать</button><button class="b2" data-act="export">Скопировать весь словарь</button></div>
+ </details>
+ <datalist id="setlist"></datalist>
+</main>
+
+<style>
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;margin:12px 0}
+.mode{text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:4px}
+.mode b{font-size:18px}.mode span{color:var(--mute);font-size:14px}
+.mode.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.mode svg{width:28px;height:28px;color:var(--acc2)}
+h2{font-size:22px;margin:4px 0}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:14px}.bar i{display:block;height:100%;background:var(--acc)}
+.qhead{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:14px;margin-bottom:8px}
+.stage{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:28px 18px}
+.big{font-size:clamp(30px,8vw,44px);font-weight:800;line-height:1.1;letter-spacing:-.01em}
+.ex{color:var(--mute);font-size:15px;max-width:44ch}.ex i{display:block;font-style:normal;margin-top:2px}
+.opts{display:grid;gap:8px;width:100%;margin-top:10px}
+.opt{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;background:var(--card);font-weight:500}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--card))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 15%,var(--card))}
+.res{font-weight:700}.res.y{color:var(--ok)}.res.n{color:var(--bad)}
+.ansf{display:flex;gap:8px;width:100%;margin-top:10px}
+.ansf input{font-size:20px;text-align:center}
+.mist{list-style:none;padding:0;margin:10px 0;text-align:left;width:100%}.mist li{padding:8px 0;border-top:1px solid var(--line)}
+</style>
+<main id="pTrain" class="wrap" hidden>
+ <div id="tSetup"></div>
+ <div id="tPlay" hidden></div>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(10,12,30,.5);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet .card{width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+@media(min-width:600px){.sheet{align-items:center}.sheet .card{border-radius:22px}}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90vw}
+</style>
+<div class="sheet" id="sheet" hidden><div class="card" id="sheetBody"></div></div>
+<div id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const LS='slovarik.v1', INT=[0,1,2,4,7,15,30];
+const MODES=[
+ {id:'cards',n:'Карточки',d:'Видишь слово, вспоминаешь перевод',i:'<rect x="4" y="5" width="13" height="16" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/>'},
+ {id:'choice',n:'Выбор перевода',d:'Один верный из четырёх',i:'<path d="M4 6h16M4 12h16M4 18h10"/><path d="m17 16 2 2 3-4"/>'},
+ {id:'write',n:'Написание',d:'По переводу пишешь английское слово',i:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'},
+ {id:'listen',n:'Аудирование',d:'Слушаешь и пишешь, что услышал',i:'<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/>'}
+];
+const canSpeak='speechSynthesis' in window;
+
+let words={},tab='words',fset='*',fq='',tset='*',tmode='cards',draft=null,sess=null,editId=null,lastSet='';
+try{words=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){words={}}
+try{lastSet=localStorage.getItem(LS+'.set')||''}catch(e){}
+
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const isDue=w=>!w.due||w.due<=today();
+const setOf=w=>w.set||'Общий';
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const norm=s=>String(s||'').toLowerCase().replace(/[’`]/g,"'").replace(/[^a-z' -]/g,'').replace(/^to /,'').replace(/\s+/g,' ').trim();
+
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
+function say(t){if(!canSpeak)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;const v=speechSynthesis.getVoices().find(v=>/^en[-_]US/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+function setSync(s){const el=$('#sync');el.textContent={ok:'Синхронизировано',saving:'Сохраняю…',offline:'Нет связи — сохраню позже',auth:'Неверный код доступа',none:'Подключить таблицу',load:'Загрузка…'}[s]||s;el.classList.toggle('warn',s==='none'||s==='auth')}
+
+/* storage: local copy + Google Sheet through Apps Script */
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let cfg=load(LS+'.cfg',{}),outbox=load(LS+'.out',[]),flushing=false,ft=null,rt=null;
+async function api(action,data,c){c=c||cfg;const r=await fetch(c.url,{method:'POST',body:JSON.stringify(Object.assign({},data,{action,t:c.code}))});if(!r.ok)throw{code:'net'};const j=await r.json();if(j.error)throw{code:j.error,message:j.message};return j}
+function persist(){store(LS,words)}
+function queue(op){outbox.push(op);store(LS+'.out',outbox);flushSoon()}
+function put(w){persist();queue({a:'put',w})}
+function save(w){words[w.id]=w;put(w);renderAll()}
+function remove(id){delete words[id];persist();queue({a:'del',id});renderAll()}
+function flushSoon(){clearTimeout(ft);ft=setTimeout(flush,700)}
+async function flush(){
+ if(!cfg.url){setSync('none');return}
+ if(flushing)return;
+ if(!outbox.length){setSync('ok');return}
+ flushing=true;setSync('saving');clearTimeout(rt);
+ const n=outbox.length,puts={},dels=new Set();
+ outbox.slice(0,n).forEach(o=>{if(o.a==='put'){puts[o.w.id]=o.w;dels.delete(o.w.id)}else{delete puts[o.id];dels.add(o.id)}});
+ try{
+  const p=Object.values(puts);
+  if(p.length)await api('put',{words:p});
+  if(dels.size)await api('del',{ids:[...dels]});
+  outbox=outbox.slice(n);store(LS+'.out',outbox);
+  flushing=false;if(outbox.length)flush();else setSync('ok');
+ }catch(e){flushing=false;setSync(e.code==='auth'?'auth':'offline');rt=setTimeout(flush,30000)}
+}
+async function pull(){
+ if(!cfg.url){setSync('none');return}
+ try{
+  const j=await api('list');
+  const m={};(j.words||[]).forEach(w=>{if(w&&w.id)m[w.id]=w});
+  if(!cfg.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});cfg.synced=true;store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
+  outbox.forEach(o=>{if(o.a==='put')m[o.w.id]=o.w;else delete m[o.id]});
+  words=m;persist();renderAll();flush();
+ }catch(e){setSync(e.code==='auth'?'auth':'offline')}
+}
+
+/* header + list */
+function renderStats(){const a=Object.values(words);$('#sTotal').textContent=a.length;$('#sDue').textContent=a.filter(isDue).length;$('#sDone').textContent=a.filter(w=>(w.lv||0)>=5).length}
+function setsList(){const m={};Object.values(words).forEach(w=>{const s=setOf(w);m[s]=(m[s]||0)+1});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'ru'))}
+function chipsHtml(cur,act){const s=setsList();return `<button class="chip${cur==='*'?' on':''}" data-act="${act}" data-set="*">Все · ${Object.keys(words).length}</button>`+s.map(([n,c])=>`<button class="chip${cur===n?' on':''}" data-act="${act}" data-set="${esc(n)}">${esc(n)} · ${c}</button>`).join('')}
+function lvBars(l){l=l||0;let h='';for(let i=1;i<=6;i++)h+=`<i class="${i<=l?'f':''}"></i>`;return `<span class="lv" aria-label="Знание ${l} из 6">${h}</span>`}
+function renderList(){
+ if(fset!=='*'&&!setsList().some(s=>s[0]===fset))fset='*';
+ $('#sets').innerHTML=setsList().length>1?chipsHtml(fset,'setf'):'';
+ $('#setlist').innerHTML=setsList().map(s=>`<option value="${esc(s[0])}">`).join('');
+ const q=fq.toLowerCase();
+ const arr=Object.values(words).filter(w=>(fset==='*'||setOf(w)===fset)&&(!q||(w.w||'').toLowerCase().includes(q)||(w.tr||'').toLowerCase().includes(q))).sort((a,b)=>(b.added||0)-(a.added||0));
+ $('#list').innerHTML=arr.map(w=>`<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`).join('');
+ $('#list').hidden=!arr.length;
+ const empty=$('#empty');empty.hidden=!!arr.length;
+ empty.innerHTML=Object.keys(words).length?'<b>Ничего не нашлось</b>Попробуй другой запрос или набор.':'<b>Пока пусто</b>Впиши слово сверху — перевод, транскрипция и пример подтянутся сами.';
+}
+function renderAll(){renderStats();renderList();if(tab==='train'&&!sess)renderSetup()}
+
+/* lookup */
+function renderDraft(){
+ const el=$('#draft');if(!draft){el.hidden=true;el.innerHTML='';return}
+ el.hidden=false;
+ if(draft.loading){el.innerHTML=`<div class="load"><span class="dot"></span>Ищу перевод «${esc(draft.w)}»…</div>`;return}
+ el.innerHTML=`<div class="dhead"><input class="big" id="dW" value="${esc(draft.w)}" aria-label="Слово" autocapitalize="none">${canSpeak?`<button class="ic" data-act="say" data-say="${esc(draft.w)}" aria-label="Произнести">${SPK}</button>`:''}</div>
+ <div class="grid2"><input id="dIpa" value="${esc(draft.ipa)}" placeholder="Транскрипция" aria-label="Транскрипция"><input id="dPos" value="${esc(draft.pos)}" placeholder="Часть речи" aria-label="Часть речи"></div>
+ ${draft.forms?`<p class="note">Формы: ${esc(draft.forms)}</p>`:''}
+ ${draft.opts.length?`<label class="l">Переводы — отметь нужные</label><div class="chips">${draft.opts.map((o,i)=>`<button class="chip${i<2?' on':''}" data-act="chip" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`:''}
+ <label class="l" for="dExtra">${draft.opts.length?'Свой вариант':'Перевод'}</label><input id="dExtra" placeholder="через запятую">
+ <label class="l" for="dEx">Пример</label><input id="dEx" value="${esc(draft.ex)}"><input id="dExRu" value="${esc(draft.exRu)}" placeholder="Перевод примера" style="margin-top:6px">
+ <label class="l" for="dSet">Набор</label><input id="dSet" list="setlist" value="${esc(draft.set)}" placeholder="Общий">
+ ${draft.note?`<p class="note">${esc(draft.note)}</p>`:''}
+ <div class="btns"><button class="b1" data-act="dsave">Добавить в словарь</button><button class="b2" data-act="dcancel">Отмена</button></div>`;
+}
+async function lookup(q){
+ draft={w:q,ipa:'',pos:'',opts:[],ex:'',exRu:'',forms:'',set:lastSet,loading:true};renderDraft();
+ if(!cfg.url){draft.loading=false;draft.note='Чтобы перевод подтягивался сам, подключи таблицу — жёлтая кнопка вверху. Пока впиши перевод вручную.';renderDraft();return}
+ try{
+  const r=await api('lookup',{q});
+  if(!draft)return;
+  draft.w=String(r.word||q).trim();draft.ipa=String(r.ipa||'');draft.pos=String(r.pos||'');draft.forms=String(r.forms||'');
+  draft.opts=Array.isArray(r.translations)?r.translations.map(String).filter(Boolean).slice(0,8):[];
+  draft.ex=String(r.example||'');draft.exRu=String(r.example_ru||'');
+  if(r.source==='google')draft.note='В Яндекс.Словаре не нашлось — перевод из Google Переводчика.';
+  const dup=Object.values(words).find(w=>norm(w.w)===norm(draft.w));
+  if(dup)draft.note=`Это слово уже есть в словаре: ${dup.tr}`;
+ }catch(e){
+  if(!draft)return;
+  draft.note={nokey:'Ключ Яндекс.Словаря не подошёл — проверь его в скрипте.',auth:'Неверный код доступа — проверь подключение.',notfound:'Не нашёл перевод — впиши его сам.'}[e&&e.code]||'Нет связи со словарём — впиши перевод сам или попробуй позже.';
+ }
+ draft.loading=false;renderDraft();
+}
+function saveDraft(){
+ const w=$('#dW').value.trim();if(!w){toast('Нужно слово');return}
+ const sel=[...document.querySelectorAll('#draft .chip.on')].map(b=>b.dataset.o);
+ const extra=$('#dExtra').value.split(',').map(s=>s.trim()).filter(Boolean);
+ const tr=[...new Set([...sel,...extra])].join(', ');
+ if(!tr){toast('Отметь или впиши перевод');return}
+ const set=$('#dSet').value.trim();lastSet=set;try{localStorage.setItem(LS+'.set',set)}catch(e){}
+ save({id:uid(),w,tr,ipa:$('#dIpa').value.trim(),pos:$('#dPos').value.trim(),ex:$('#dEx').value.trim(),exRu:$('#dExRu').value.trim(),forms:draft.forms||'',set,lv:0,due:today(),added:Date.now()});
+ draft=null;renderDraft();$('#q').value='';toast(`«${w}» добавлено`);
+}
+
+/* edit sheet */
+function openEdit(id){
+ const w=words[id];if(!w)return;editId=id;
+ $('#sheetBody').innerHTML=`<div class="dhead"><input class="big" id="eW" value="${esc(w.w)}" aria-label="Слово" autocapitalize="none">${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</div>
+ <div class="grid2"><input id="eIpa" value="${esc(w.ipa)}" placeholder="Транскрипция" aria-label="Транскрипция"><input id="ePos" value="${esc(w.pos)}" placeholder="Часть речи" aria-label="Часть речи"></div>
+ ${w.forms?`<p class="note">Формы: ${esc(w.forms)}</p>`:''}
+ <label class="l" for="eTr">Перевод</label><input id="eTr" value="${esc(w.tr)}">
+ <label class="l" for="eEx">Пример</label><input id="eEx" value="${esc(w.ex)}"><input id="eExRu" value="${esc(w.exRu)}" placeholder="Перевод примера" style="margin-top:6px">
+ <label class="l" for="eSet">Набор</label><input id="eSet" list="setlist" value="${esc(w.set)}" placeholder="Общий">
+ <p class="note">Знание: ${w.lv||0} из 6 · следующее повторение: ${esc(w.due||today())}</p>
+ <div class="btns"><button class="b1" data-act="esave">Сохранить</button><button class="b2" data-act="close">Закрыть</button><button class="b3" data-act="edel">Удалить</button></div>`;
+ $('#sheet').hidden=false;
+}
+function closeSheet(){$('#sheet').hidden=true;editId=null}
+function openSettings(){
+ editId=null;
+ $('#sheetBody').innerHTML=`<h2>Подключение к таблице</h2>
+ <p class="note">Слова будут храниться в твоей Google Таблице и синхронизироваться между устройствами, а переводы — подтягиваться из Яндекс.Словаря.</p>
+ <label class="l" for="cUrl">Адрес скрипта (заканчивается на /exec)</label><input id="cUrl" type="url" value="${esc(cfg.url||'')}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="none" autocorrect="off" spellcheck="false">
+ <label class="l" for="cCode">Секретный код из скрипта</label><input id="cCode" value="${esc(cfg.code||'')}" autocapitalize="none" autocorrect="off" spellcheck="false">
+ <p class="note" id="cMsg"></p>
+ <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button><button class="b2" data-act="close">Закрыть</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div>`;
+ $('#sheet').hidden=false;
+}
+async function saveSettings(btn){
+ const url=$('#cUrl').value.trim(),code=$('#cCode').value.trim(),msg=$('#cMsg');
+ if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){msg.textContent='Нужен адрес веб-приложения Apps Script, он начинается с https://script.google.com/ и заканчивается на /exec';return}
+ if(!code){msg.textContent='Впиши секретный код';return}
+ btn.disabled=true;msg.textContent='Проверяю…';
+ try{await api('list',{},{url,code});cfg={url,code,synced:cfg.url===url&&cfg.synced};store(LS+'.cfg',cfg);closeSheet();toast('Таблица подключена');pull()}
+ catch(e){btn.disabled=false;msg.textContent=e.code==='auth'?'Код не совпадает с SECRET в скрипте.':'Не получилось достучаться до скрипта. Проверь адрес и что доступ открыт для «Все».'}
+}
+
+/* training */
+function poolFor(set){return Object.values(words).filter(w=>set==='*'||setOf(w)===set)}
+function renderSetup(){
+ if(tset!=='*'&&!setsList().some(s=>s[0]===tset))tset='*';
+ const pool=poolFor(tset),due=pool.filter(isDue).length;
+ const need=tmode==='choice'?4:1;
+ let msg=!pool.length?'Сначала добавь слова на вкладке «Слова».':pool.length<need?'Для выбора перевода нужно хотя бы 4 слова.':due?`К повторению: ${due}. За раз — до 20 слов.`:'Всё повторено! Можно потренировать случайные слова.';
+ if(tmode==='listen'&&!canSpeak)msg='Этот браузер не умеет произносить слова.';
+ const ok=pool.length>=need&&!(tmode==='listen'&&!canSpeak);
+ $('#tSetup').innerHTML=`<h2>Режим</h2><div class="modes">${MODES.map(m=>`<button class="mode${m.id===tmode?' on':''}" data-act="mode" data-mode="${m.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${m.i}</svg><b>${m.n}</b><span>${m.d}</span></button>`).join('')}</div>
+ ${setsList().length>1?`<h2>Набор</h2><div class="scroll" style="margin:10px 0 14px">${chipsHtml(tset,'tsetf')}</div>`:''}
+ <p class="note">${esc(msg)}</p><div class="btns"><button class="b1" data-act="start"${ok?'':' disabled style="opacity:.5"'}>Начать</button></div>`;
+}
+function start(ids){
+ let items;
+ if(ids)items=ids;
+ else{const pool=poolFor(tset);let due=pool.filter(isDue).sort((a,b)=>(a.lv||0)-(b.lv||0)||String(a.due).localeCompare(String(b.due)));if(!due.length)due=shuffle(pool);items=shuffle(due.slice(0,20)).map(w=>w.id)}
+ sess={items,i:0,res:[],ans:null};$('#tSetup').hidden=true;$('#tPlay').hidden=false;renderQ();
+}
+function grade(id,ok){
+ const w=words[id];if(!w)return;const c={...w};
+ if(ok){c.lv=Math.min(6,(c.lv||0)+1);c.due=addDays(INT[c.lv])}else{c.lv=Math.max(0,(c.lv||0)-2);c.due=today()}
+ words[id]=c;put(c);renderStats();
+}
+function answer(ok){if(sess.ans)return;sess.ans={ok};sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
+function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;renderQ()}
+function exHtml(w){return w.ex?`<p class="ex">${esc(w.ex)}${w.exRu?`<i>${esc(w.exRu)}</i>`:''}</p>`:''}
+function renderQ(){
+ const el=$('#tPlay');
+ if(sess.i>=sess.items.length){
+  const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);
+  el.innerHTML=`<div class="card stage"><div class="big">${right} из ${sess.res.length}</div><p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
+  <div class="btns" style="width:100%">${wrong.length?`<button class="b1" data-act="retry">Повторить ошибки</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
+  return;
+ }
+ const w=words[sess.items[sess.i]];if(!w){next();return}
+ const head=`<div class="qhead"><span>${sess.i+1} / ${sess.items.length}</span><button class="b2" data-act="tback" style="min-height:36px">Закончить</button></div><div class="bar"><i style="width:${sess.i/sess.items.length*100}%"></i></div>`;
+ const spk=canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:'';
+ const reveal=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}<div style="font-size:20px;font-weight:600">${esc(w.tr)}</div>${exHtml(w)}`;
+ let body='';
+ if(tmode==='cards'){
+  body=sess.flip?`${reveal}<div class="btns" style="width:100%"><button class="b2" data-act="know" data-ok="0" style="flex:1">Не помню</button><button class="b1" data-act="know" data-ok="1">Помню</button></div>`
+   :`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}<div class="btns" style="width:100%"><button class="b1" data-act="flip">Показать перевод</button></div>`;
+ }else if(tmode==='choice'){
+  if(!sess.opts){const others=shuffle(Object.values(words).filter(o=>o.id!==w.id&&norm(o.tr)!==norm(w.tr))).slice(0,3);sess.opts=shuffle([w,...others]).map(o=>({id:o.id,t:o.tr.split(',').slice(0,2).join(',')}))}
+  body=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}<div class="opts">${sess.opts.map((o,i)=>{let c='';if(sess.ans){if(o.id===w.id)c=' right';else if(sess.pick===i)c=' wrong'}return `<button class="opt${c}" data-act="opt" data-i="${i}">${esc(o.t)}</button>`}).join('')}</div>${sess.ans?`${exHtml(w)}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`:''}`;
+ }else{
+  const q=tmode==='write'?`<div class="big" style="font-size:28px">${esc(w.tr)}</div>${w.pos?`<div class="pos">${esc(w.pos)}</div>`:''}`:`<button class="b1" data-act="say" data-say="${esc(w.w)}" style="flex:none;padding:0 26px">Послушать ещё раз</button>`;
+  body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?'Верно!':'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${reveal}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`
+   :`${q}<form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Напиши по-английски" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="b1" style="flex:none">OK</button></form><button class="b2" data-act="giveup" style="min-height:36px">Не знаю</button>`;
+ }
+ el.innerHTML=head+`<div class="card stage">${body}</div>`;
+ if(tmode==='listen'&&!sess.ans)setTimeout(()=>say(w.w),250);
+ const a=$('#ans');if(a)a.focus();
+}
+
+/* events */
+document.addEventListener('click',e=>{
+ if(e.target.id==='sheet'){closeSheet();return}
+ const t=e.target.closest('[data-act]');if(!t)return;
+ const a=t.dataset.act;
+ if(a==='say'){e.stopPropagation();say(t.dataset.say);return}
+ if(a==='tab'){tab=t.dataset.tab;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));$('#pWords').hidden=tab!=='words';$('#pTrain').hidden=tab!=='train';if(tab==='train'&&!sess)renderSetup();return}
+ if(a==='setf'){fset=t.dataset.set;renderList();return}
+ if(a==='edit'){openEdit(t.dataset.id);return}
+ if(a==='chip'){t.classList.toggle('on');return}
+ if(a==='dsave'){saveDraft();return}
+ if(a==='dcancel'){draft=null;renderDraft();return}
+ if(a==='close'){closeSheet();return}
+ if(a==='settings'){openSettings();return}
+ if(a==='cfgsave'){saveSettings(t);return}
+ if(a==='cfgoff'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно отключить?';return}cfg={};store(LS+'.cfg',cfg);closeSheet();setSync('none');toast('Отключено. Слова остались на этом устройстве');return}
+ if(a==='esave'){const w=words[editId];if(!w)return closeSheet();const nw=$('#eW').value.trim(),tr=$('#eTr').value.trim();if(!nw||!tr){toast('Нужны слово и перевод');return}save({...w,w:nw,tr,ipa:$('#eIpa').value.trim(),pos:$('#ePos').value.trim(),ex:$('#eEx').value.trim(),exRu:$('#eExRu').value.trim(),set:$('#eSet').value.trim()});closeSheet();return}
+ if(a==='edel'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно удалить?';return}const w=words[editId];remove(editId);closeSheet();if(w)toast(`«${w.w}» удалено`);return}
+ if(a==='mode'){tmode=t.dataset.mode;renderSetup();return}
+ if(a==='tsetf'){tset=t.dataset.set;renderSetup();return}
+ if(a==='start'){start();return}
+ if(a==='retry'){start(sess.res.filter(r=>!r.ok).map(r=>r.id));return}
+ if(a==='tback'){sess=null;$('#tPlay').hidden=true;$('#tSetup').hidden=false;renderSetup();return}
+ if(a==='flip'){sess.flip=true;renderQ();return}
+ if(a==='know'){answer(t.dataset.ok==='1');next();return}
+ if(a==='opt'){if(sess.ans)return;const i=+t.dataset.i;sess.pick=i;const ok=sess.opts[i].id===sess.items[sess.i];answer(ok);renderQ();if(ok){const at=sess.i;setTimeout(()=>{if(sess&&sess.i===at&&sess.ans)next()},800)}return}
+ if(a==='giveup'){sess.typed='';answer(false);renderQ();return}
+ if(a==='next'){next();return}
+ if(a==='import'){
+  const set=$('#impSet').value.trim();let n=0;
+  $('#imp').value.split(/\r?\n/).forEach(line=>{const p=line.split(/\t|;| [—–-] /).map(s=>s.trim()).filter(Boolean);if(p.length<2)return;if(Object.values(words).some(w=>norm(w.w)===norm(p[0])))return;const w={id:uid(),w:p[0],tr:p.slice(1).join(', '),ipa:'',pos:'',ex:'',exRu:'',set,lv:0,due:today(),added:Date.now()+n};words[w.id]=w;put(w);n++});
+  renderAll();toast(n?`Добавлено слов: ${n}`:'Новых слов не нашлось');if(n)$('#imp').value='';return}
+ if(a==='export'){const txt=Object.values(words).sort((x,y)=>(x.added||0)-(y.added||0)).map(w=>[w.w,w.tr,setOf(w)].join('\t')).join('\n');$('#imp').value=txt;navigator.clipboard?.writeText(txt).then(()=>toast('Скопировано — можно вставить в таблицу'),()=>toast('Текст в поле выше — скопируй его вручную'));return}
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(e.target.id==='add'){const q=$('#q').value.trim();if(q){$('#q').blur();lookup(q)}return}
+ if(e.target.id==='ansf'){const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();answer(norm(v)===norm(w.w));renderQ()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+$('#search').addEventListener('input',e=>{fq=e.target.value.trim();renderList()});
+if(canSpeak)try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+
+renderAll();setSync(cfg.url?'load':'none');pull();
+let lastPull=Date.now();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastPull>20000&&!sess){lastPull=Date.now();pull()}});
+}
+</script>
+</body>
+</html>
