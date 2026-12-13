@@ -73,6 +73,9 @@ label.l{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .ic{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--acc2);flex:none}
 .ic:hover{background:light-dark(#eef0fb,#232850)}
 .ic svg{width:22px;height:22px}
+.exrow{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:8px}
+.exrow .pair{display:grid;gap:6px;padding-left:10px;border-left:3px solid var(--line)}
+.more{min-height:40px;font-size:14px}
 .links{display:flex;gap:16px;flex-wrap:wrap;margin:-2px 0 4px}
 .links a{display:inline-flex;align-items:center;min-height:36px;font-size:14px;font-weight:600;color:var(--acc2);text-decoration:none}
 </style>
@@ -92,7 +95,12 @@ main{padding:16px 0 40px}
 .lv{display:flex;gap:2px;flex:none}.lv i{width:5px;height:16px;border-radius:2px;background:var(--line)}.lv i.f{background:var(--acc)}
 .empty{text-align:center;padding:36px 16px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:4px}
-details{margin-top:18px}summary{cursor:pointer;font-weight:600;padding:10px 0}
+details{margin-top:18px}
+.presets{display:grid;gap:8px;margin:4px 0 8px}
+.preset{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.preset div{flex:1}.preset b{display:block}.preset span{font-size:13px;color:var(--mute)}
+.preset button{flex:none;padding:0 16px;border-radius:12px;font-weight:700;background:var(--acc);color:#fff}
+.preset button:disabled{background:light-dark(#e9ebf7,#242a52);color:var(--mute);cursor:default}summary{cursor:pointer;font-weight:600;padding:10px 0}
 textarea{min-height:120px}
 </style>
 <main id="pWords" class="wrap">
@@ -102,6 +110,11 @@ textarea{min-height:120px}
  </div>
  <ul id="list"></ul>
  <div class="empty" id="empty" hidden><b>Пока пусто</b>Впиши слово сверху — перевод, транскрипция и пример подтянутся сами.</div>
+ <details id="presetsBox">
+  <summary>Готовые наборы</summary>
+  <p class="note">Слова с переводом добавятся в твой словарь. Те, что уже есть, пропускаются. Уровни примерные.</p>
+  <div class="presets" id="presets"><p class="note">Загружаю…</p></div>
+ </details>
  <details>
   <summary>Импорт и экспорт</summary>
   <p class="note">По одному слову в строке: <code>word — перевод</code>, <code>word;перевод</code> или через Tab (можно вставить колонки из таблицы).</p>
@@ -174,10 +187,30 @@ const setOf=w=>w.set||'Общий';
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const camb=w=>{const s=encodeURIComponent(String(w||'').toLowerCase().trim().replace(/\s+/g,'-'));return `<div class="links"><a href="https://dictionary.cambridge.org/dictionary/english-russian/${s}" target="_blank" rel="noopener">Cambridge EN–RU ↗</a><a href="https://dictionary.cambridge.org/dictionary/english/${s}" target="_blank" rel="noopener">Cambridge English ↗</a></div>`};
+const exPairs=w=>{const a=String(w.ex||'').split('\n'),b=String(w.exRu||'').split('\n'),r=[];for(let i=0;i<Math.max(a.length,b.length);i++){const en=(a[i]||'').trim(),ru=(b[i]||'').trim();if(en||ru)r.push([en,ru])}return r};
+const exRow=(en,ru)=>`<div class="exrow"><div class="pair"><input class="exEn" value="${esc(en)}" placeholder="Пример по-английски" aria-label="Пример"><input class="exRu" value="${esc(ru)}" placeholder="Перевод примера" aria-label="Перевод примера"></div><button type="button" class="ic" data-act="exdel" aria-label="Удалить пример">✕</button></div>`;
+const exEditor=(id,w)=>{const p=exPairs(w);return `<label class="l">Примеры</label><div class="exs" id="${id}">${(p.length?p:[['','']]).map(x=>exRow(x[0],x[1])).join('')}</div><button type="button" class="b2 more" data-act="exadd" data-to="${id}">+ ещё пример</button>`};
+const readEx=id=>{const en=[],ru=[];document.querySelectorAll('#'+id+' .exrow').forEach(r=>{const a=r.querySelector('.exEn').value.replace(/\s+/g,' ').trim(),b=r.querySelector('.exRu').value.replace(/\s+/g,' ').trim();if(a||b){en.push(a);ru.push(b)}});return{ex:en.join('\n'),exRu:ru.some(Boolean)?ru.join('\n'):''}};
 const norm=s=>String(s||'').toLowerCase().replace(/[’`]/g,"'").replace(/[^a-z' -]/g,'').replace(/^to /,'').replace(/\s+/g,' ').trim();
 
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
-function say(t){if(!canSpeak)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;const v=speechSynthesis.getVoices().find(v=>/^en[-_]US/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+let VOICES=[];
+function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
+function pickVoice(){const en=VOICES.filter(v=>/^en/i.test(v.lang));return en.find(v=>/^en[-_]US/i.test(v.lang)&&v.localService)||en.find(v=>/^en[-_](US|GB)/i.test(v.lang))||en[0]||null}
+function speakNow(t){
+ const s=speechSynthesis,u=new SpeechSynthesisUtterance(String(t));
+ const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';
+ u.rate=.9;u.volume=1;
+ u.onerror=e=>{if(e&&e.error&&!/interrupted|canceled/.test(e.error))toast('Не получилось озвучить. Проверь громкость и беззвучный режим')};
+ try{s.resume()}catch(e){}
+ s.speak(u);
+}
+function say(t){
+ if(!t)return;
+ if(!canSpeak){toast('Этот браузер не умеет произносить слова');return}
+ try{if(!VOICES.length)loadVoices();const s=speechSynthesis;if(s.speaking||s.pending){s.cancel();setTimeout(()=>speakNow(t),80)}else speakNow(t)}
+ catch(e){toast('Озвучка недоступна в этом браузере')}
+}
 function setSync(s){const el=$('#sync');el.textContent={ok:'Синхронизировано',saving:'Сохраняю…',offline:'Нет связи — сохраню позже',auth:'Неверный код доступа',none:'Подключить таблицу',load:'Загрузка…'}[s]||s;el.classList.toggle('warn',s==='none'||s==='auth')}
 
 /* storage: local copy + Google Sheet through Apps Script */
@@ -228,12 +261,33 @@ function renderList(){
  $('#setlist').innerHTML=setsList().map(s=>`<option value="${esc(s[0])}">`).join('');
  const q=fq.toLowerCase();
  const arr=Object.values(words).filter(w=>(fset==='*'||setOf(w)===fset)&&(!q||(w.w||'').toLowerCase().includes(q)||(w.tr||'').toLowerCase().includes(q))).sort((a,b)=>(b.added||0)-(a.added||0));
- $('#list').innerHTML=arr.map(w=>`<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`).join('');
+ $('#list').innerHTML=arr.map(w=>`<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}${w.forms?` · ${esc(w.forms)}`:''}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`).join('');
  $('#list').hidden=!arr.length;
  const empty=$('#empty');empty.hidden=!!arr.length;
  empty.innerHTML=Object.keys(words).length?'<b>Ничего не нашлось</b>Попробуй другой запрос или набор.':'<b>Пока пусто</b>Впиши слово сверху — перевод, транскрипция и пример подтянутся сами.';
 }
-function renderAll(){renderStats();renderList();if(tab==='train'&&!sess)renderSetup()}
+function renderAll(){renderStats();renderList();if(PRESETS)renderPresets();if(tab==='train'&&!sess)renderSetup()}
+
+/* ready-made sets (presets.json next to this page) */
+let PRESETS=null,presetsLoading=false;
+async function loadPresets(){
+ if(PRESETS||presetsLoading)return;presetsLoading=true;
+ try{const r=await fetch('presets.json',{cache:'no-cache'});if(!r.ok)throw 0;PRESETS=await r.json();renderPresets()}
+ catch(e){$('#presets').innerHTML='<p class="note">Не удалось загрузить наборы. Проверь, что файл presets.json лежит рядом со страницей.</p>'}
+ presetsLoading=false;
+}
+function renderPresets(){
+ const have=new Set(Object.values(words).map(w=>norm(w.w)));
+ $('#presets').innerHTML=(PRESETS.sets||[]).map((p,i)=>{const total=p.words.length,got=p.words.filter(x=>have.has(norm(x[0]))).length,left=total-got;
+  return `<div class="preset"><div><b>${esc(p.name)}</b><span>${esc(p.desc||'')} · ${total} слов${got?` · уже есть ${got}`:''}</span></div><button data-act="preset" data-i="${i}"${left?'':' disabled'}>${left?(got?`+ ${left}`:'Добавить'):'Добавлено'}</button></div>`}).join('');
+}
+function addPreset(i){
+ const p=PRESETS.sets[i];if(!p)return;
+ const have=new Set(Object.values(words).map(w=>norm(w.w)));let n=0;const t=Date.now();
+ p.words.forEach((x,k)=>{if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:'',exRu:'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k};words[w.id]=w;outbox.push({a:'put',w});n++});
+ persist();store(LS+'.out',outbox);flushSoon();fset=p.name;renderAll();
+ toast(n?`Добавлено ${n} слов в «${p.name}»`:'Все слова из набора уже есть');
+}
 
 /* lookup */
 function renderDraft(){
@@ -245,7 +299,7 @@ function renderDraft(){
  ${draft.forms?`<p class="note">Формы: ${esc(draft.forms)}</p>`:''}
  ${draft.opts.length?`<label class="l">Переводы — отметь нужные</label><div class="chips">${draft.opts.map((o,i)=>`<button class="chip${i<2?' on':''}" data-act="chip" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`:''}
  <label class="l" for="dExtra">${draft.opts.length?'Свой вариант':'Перевод'}</label><input id="dExtra" placeholder="через запятую">
- <label class="l" for="dEx">Пример</label><input id="dEx" value="${esc(draft.ex)}"><input id="dExRu" value="${esc(draft.exRu)}" placeholder="Перевод примера" style="margin-top:6px">${draft.exSrc?'<p class="note">Пример из Merriam-Webster, перевод — Google</p>':''}
+ ${exEditor('dExs',draft)}${draft.exSrc?'<p class="note">Пример из Merriam-Webster, перевод — Google</p>':''}
  <label class="l" for="dSet">Набор</label><input id="dSet" list="setlist" value="${esc(draft.set)}" placeholder="Общий">
  ${draft.note?`<p class="note">${esc(draft.note)}</p>`:''}
  <div class="btns"><button class="b1" data-act="dsave">Добавить в словарь</button><button class="b2" data-act="dcancel">Отмена</button></div>`;
@@ -275,7 +329,7 @@ function saveDraft(){
  const tr=[...new Set([...sel,...extra])].join(', ');
  if(!tr){toast('Отметь или впиши перевод');return}
  const set=$('#dSet').value.trim();lastSet=set;try{localStorage.setItem(LS+'.set',set)}catch(e){}
- save({id:uid(),w,tr,ipa:$('#dIpa').value.trim(),pos:$('#dPos').value.trim(),ex:$('#dEx').value.trim(),exRu:$('#dExRu').value.trim(),forms:draft.forms||'',set,lv:0,due:today(),added:Date.now()});
+ save({id:uid(),w,tr,ipa:$('#dIpa').value.trim(),pos:$('#dPos').value.trim(),...readEx('dExs'),forms:draft.forms||'',set,lv:0,due:today(),added:Date.now()});
  draft=null;renderDraft();$('#q').value='';toast(`«${w}» добавлено`);
 }
 
@@ -286,7 +340,7 @@ function openEdit(id){
  <div class="grid2"><input id="eIpa" value="${esc(w.ipa)}" placeholder="Транскрипция" aria-label="Транскрипция"><input id="ePos" value="${esc(w.pos)}" placeholder="Часть речи" aria-label="Часть речи"></div>
  ${w.forms?`<p class="note">Формы: ${esc(w.forms)}</p>`:''}
  <label class="l" for="eTr">Перевод</label><input id="eTr" value="${esc(w.tr)}">
- <label class="l" for="eEx">Пример</label><input id="eEx" value="${esc(w.ex)}"><input id="eExRu" value="${esc(w.exRu)}" placeholder="Перевод примера" style="margin-top:6px">
+ ${exEditor('eExs',w)}
  <label class="l" for="eSet">Набор</label><input id="eSet" list="setlist" value="${esc(w.set)}" placeholder="Общий">
  <p class="note">Знание: ${w.lv||0} из 6 · следующее повторение: ${esc(w.due||today())}</p>
  <div class="btns"><button class="b1" data-act="esave">Сохранить</button><button class="b2" data-act="close">Закрыть</button><button class="b3" data-act="edel">Удалить</button></div>`;
@@ -338,7 +392,7 @@ function grade(id,ok){
 }
 function answer(ok){if(sess.ans)return;sess.ans={ok};sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
 function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;renderQ()}
-function exHtml(w){return w.ex?`<p class="ex">${esc(w.ex)}${w.exRu?`<i>${esc(w.exRu)}</i>`:''}</p>`:''}
+function exHtml(w){return exPairs(w).map(([en,ru])=>`<p class="ex">${esc(en)}${ru?`<i>${esc(ru)}</i>`:''}</p>`).join('')}
 function renderQ(){
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
@@ -350,7 +404,7 @@ function renderQ(){
  const w=words[sess.items[sess.i]];if(!w){next();return}
  const head=`<div class="qhead"><span>${sess.i+1} / ${sess.items.length}</span><button class="b2" data-act="tback" style="min-height:36px">Закончить</button></div><div class="bar"><i style="width:${sess.i/sess.items.length*100}%"></i></div>`;
  const spk=canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:'';
- const reveal=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}<div style="font-size:20px;font-weight:600">${esc(w.tr)}</div>${exHtml(w)}`;
+ const reveal=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}<div style="font-size:20px;font-weight:600">${esc(w.tr)}</div>${exHtml(w)}`;
  let body='';
  if(tmode==='cards'){
   body=sess.flip?`${reveal}<div class="btns" style="width:100%"><button class="b2" data-act="know" data-ok="0" style="flex:1">Не помню</button><button class="b1" data-act="know" data-ok="1">Помню</button></div>`
@@ -364,7 +418,7 @@ function renderQ(){
    :`${q}<form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Напиши по-английски" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="b1" style="flex:none">OK</button></form><button class="b2" data-act="giveup" style="min-height:36px">Не знаю</button>`;
  }
  el.innerHTML=head+`<div class="card stage">${body}</div>`;
- if(tmode==='listen'&&!sess.ans)setTimeout(()=>say(w.w),250);
+ if(tmode==='listen'&&!sess.ans)say(w.w);
  const a=$('#ans');if(a)a.focus();
 }
 
@@ -375,6 +429,9 @@ document.addEventListener('click',e=>{
  const a=t.dataset.act;
  if(a==='say'){e.stopPropagation();say(t.dataset.say);return}
  if(a==='tab'){tab=t.dataset.tab;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));$('#pWords').hidden=tab!=='words';$('#pTrain').hidden=tab!=='train';if(tab==='train'&&!sess)renderSetup();return}
+ if(a==='exadd'){const box=document.getElementById(t.dataset.to);box.insertAdjacentHTML('beforeend',exRow('',''));box.lastElementChild.querySelector('input').focus();return}
+ if(a==='exdel'){const box=t.closest('.exs');t.closest('.exrow').remove();if(!box.children.length)box.insertAdjacentHTML('beforeend',exRow('',''));return}
+ if(a==='preset'){t.disabled=true;addPreset(+t.dataset.i);return}
  if(a==='setf'){fset=t.dataset.set;renderList();return}
  if(a==='edit'){openEdit(t.dataset.id);return}
  if(a==='chip'){t.classList.toggle('on');return}
@@ -384,7 +441,7 @@ document.addEventListener('click',e=>{
  if(a==='settings'){openSettings();return}
  if(a==='cfgsave'){saveSettings(t);return}
  if(a==='cfgoff'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно отключить?';return}cfg={};store(LS+'.cfg',cfg);closeSheet();setSync('none');toast('Отключено. Слова остались на этом устройстве');return}
- if(a==='esave'){const w=words[editId];if(!w)return closeSheet();const nw=$('#eW').value.trim(),tr=$('#eTr').value.trim();if(!nw||!tr){toast('Нужны слово и перевод');return}save({...w,w:nw,tr,ipa:$('#eIpa').value.trim(),pos:$('#ePos').value.trim(),ex:$('#eEx').value.trim(),exRu:$('#eExRu').value.trim(),set:$('#eSet').value.trim()});closeSheet();return}
+ if(a==='esave'){const w=words[editId];if(!w)return closeSheet();const nw=$('#eW').value.trim(),tr=$('#eTr').value.trim();if(!nw||!tr){toast('Нужны слово и перевод');return}save({...w,w:nw,tr,ipa:$('#eIpa').value.trim(),pos:$('#ePos').value.trim(),...readEx('eExs'),set:$('#eSet').value.trim()});closeSheet();return}
  if(a==='edel'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно удалить?';return}const w=words[editId];remove(editId);closeSheet();if(w)toast(`«${w.w}» удалено`);return}
  if(a==='mode'){tmode=t.dataset.mode;renderSetup();return}
  if(a==='tsetf'){tset=t.dataset.set;renderSetup();return}
@@ -409,9 +466,13 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 $('#search').addEventListener('input',e=>{fq=e.target.value.trim();renderList()});
-if(canSpeak)try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+if(canSpeak){try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
+ const unlock=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}};
+ document.addEventListener('touchend',unlock,{once:true});document.addEventListener('click',unlock,{once:true});}
 
 renderAll();setSync(cfg.url?'load':'none');pull();
+$('#presetsBox').addEventListener('toggle',e=>{if(e.target.open)loadPresets()});
+if(!Object.keys(words).length){$('#presetsBox').open=true;loadPresets()}
 let lastPull=Date.now();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastPull>20000&&!sess){lastPull=Date.now();pull()}});
 }
