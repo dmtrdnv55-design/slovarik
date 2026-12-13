@@ -102,14 +102,31 @@ details{margin-top:18px}
 .preset button{flex:none;padding:0 16px;border-radius:12px;font-weight:700;background:var(--acc);color:#fff}
 .preset button:disabled{background:light-dark(#e9ebf7,#242a52);color:var(--mute);cursor:default}summary{cursor:pointer;font-weight:600;padding:10px 0}
 textarea{min-height:120px}
+.setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}
+.setc{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;gap:6px;align-content:start}
+.setc b{font-size:18px;line-height:1.2}.setc span{font-size:13px;color:var(--mute)}
+.setc.all{background:var(--acc);border-color:var(--acc);color:#fff}.setc.all span{color:rgba(255,255,255,.85)}.setc.all .pbar{background:rgba(255,255,255,.25)}.setc.all .pbar i{background:var(--hi)}
+.pbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc)}
+.due{justify-self:start;font-size:12px;font-weight:700;background:var(--hi);color:#121530;border-radius:99px;padding:2px 8px}
+.setc.new{border-style:dashed;border-width:1.5px;place-content:center;text-align:center;color:var(--acc2);font-weight:700;min-height:96px}
+.lhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.lhead div{flex:1}.lhead b{display:block;font-size:20px;line-height:1.2}.lhead span{font-size:13px;color:var(--mute)}
+.back{flex:none;padding:0 14px}
+#moreBtn{width:100%;margin-top:10px}
+.hint{color:var(--mute);margin:4px 0 14px}
 </style>
 <main id="pWords" class="wrap">
  <div class="filters">
-  <input id="search" type="search" placeholder="Поиск по словам и переводам" autocapitalize="none">
-  <div class="scroll" id="sets"></div>
+  <input id="search" type="search" placeholder="Поиск по всем словам" autocapitalize="none">
  </div>
- <ul id="list"></ul>
- <div class="empty" id="empty" hidden><b>Пока пусто</b>Впиши слово сверху — перевод, транскрипция и пример подтянутся сами.</div>
+ <section id="vList" hidden>
+  <div class="lhead"><button class="b2 back" data-act="back">← Наборы</button><div><b id="lTitle"></b><span id="lCount"></span></div></div>
+  <ul id="list"></ul>
+  <div class="empty" id="empty" hidden></div>
+  <button class="b2" id="moreBtn" data-act="more" hidden>Показать ещё</button>
+ </section>
+ <section id="vSets">
+ <p class="hint" id="setsHint" hidden>Впиши слово сверху — перевод, транскрипция и пример подтянутся сами. Или добавь готовый набор ниже.</p>
+ <div class="setgrid" id="setgrid"></div>
  <details id="presetsBox">
   <summary>Готовые наборы</summary>
   <p class="note">Слова с переводом добавятся в твой словарь. Те, что уже есть, пропускаются. Уровни примерные.</p>
@@ -122,6 +139,7 @@ textarea{min-height:120px}
   <label class="l" for="impSet">В набор</label><input id="impSet" list="setlist" placeholder="Общий">
   <div class="btns"><button class="b1" data-act="import">Импортировать</button><button class="b2" data-act="export">Скопировать весь словарь</button></div>
  </details>
+ </section>
  <datalist id="setlist"></datalist>
 </main>
 
@@ -255,16 +273,35 @@ function renderStats(){const a=Object.values(words);$('#sTotal').textContent=a.l
 function setsList(){const m={};Object.values(words).forEach(w=>{const s=setOf(w);m[s]=(m[s]||0)+1});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'ru'))}
 function chipsHtml(cur,act){const s=setsList();return `<button class="chip${cur==='*'?' on':''}" data-act="${act}" data-set="*">Все · ${Object.keys(words).length}</button>`+s.map(([n,c])=>`<button class="chip${cur===n?' on':''}" data-act="${act}" data-set="${esc(n)}">${esc(n)} · ${c}</button>`).join('')}
 function lvBars(l){l=l||0;let h='';for(let i=1;i<=6;i++)h+=`<i class="${i<=l?'f':''}"></i>`;return `<span class="lv" aria-label="Знание ${l} из 6">${h}</span>`}
+let view='sets',limit=50,newSet='';
+function wordRow(w){return `<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}${w.forms?` · ${esc(w.forms)}`:''}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`}
+function setCard(name,arr,cls){const n=arr.length,done=arr.filter(w=>(w.lv||0)>=5).length,due=arr.filter(isDue).length;
+ return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} слов · выучено ${done}</span><span class="pbar"><i style="width:${n?Math.round(done/n*100):0}%"></i></span>${due?`<span class="due">повторить: ${due}</span>`:''}</button>`}
 function renderList(){
- if(fset!=='*'&&!setsList().some(s=>s[0]===fset))fset='*';
- $('#sets').innerHTML=setsList().length>1?chipsHtml(fset,'setf'):'';
- $('#setlist').innerHTML=setsList().map(s=>`<option value="${esc(s[0])}">`).join('');
- const q=fq.toLowerCase();
- const arr=Object.values(words).filter(w=>(fset==='*'||setOf(w)===fset)&&(!q||(w.w||'').toLowerCase().includes(q)||(w.tr||'').toLowerCase().includes(q))).sort((a,b)=>(b.added||0)-(a.added||0));
- $('#list').innerHTML=arr.map(w=>`<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}${w.forms?` · ${esc(w.forms)}`:''}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`).join('');
+ const all=Object.values(words),sets=setsList();
+ $('#setlist').innerHTML=sets.map(s=>`<option value="${esc(s[0])}">`).join('');
+ if(fset!=='*'&&fset!==newSet&&!sets.some(s=>s[0]===fset)){fset='*';if(view==='list'&&!fq)view='sets'}
+ const q=fq.toLowerCase(),listMode=!!q||view==='list';
+ $('#vSets').hidden=listMode;$('#vList').hidden=!listMode;
+ if(!listMode){
+  $('#setsHint').hidden=!!all.length;
+  $('#setgrid').innerHTML=(all.length?setCard('*',all,' all'):'')+sets.map(([n])=>setCard(n,all.filter(w=>setOf(w)===n))).join('')+`<button class="setc new" data-act="newset">+ Новый набор</button>`;
+  return;
+ }
+ const arr=all.filter(w=>(q||fset==='*'||setOf(w)===fset)&&(!q||(w.w||'').toLowerCase().includes(q)||(w.tr||'').toLowerCase().includes(q))).sort((a,b)=>(b.added||0)-(a.added||0));
+ $('#lTitle').textContent=q?'Поиск':fset==='*'?'Все слова':fset;
+ $('#lCount').textContent=arr.length?`${arr.length} слов`:'';
+ $('#list').innerHTML=arr.slice(0,limit).map(wordRow).join('');
  $('#list').hidden=!arr.length;
+ const more=$('#moreBtn'),left=arr.length-limit;more.hidden=left<=0;if(left>0)more.textContent=`Показать ещё ${Math.min(50,left)} из ${left}`;
  const empty=$('#empty');empty.hidden=!!arr.length;
- empty.innerHTML=Object.keys(words).length?'<b>Ничего не нашлось</b>Попробуй другой запрос или набор.':'<b>Пока пусто</b>Впиши слово сверху — перевод, транскрипция и пример подтянутся сами.';
+ empty.innerHTML=q?'<b>Ничего не нашлось</b>Попробуй другой запрос.':`<b>В наборе пока нет слов</b>Впиши слово сверху — оно попадёт в «${esc(fset)}».`;
+}
+function openSet(name){fset=name;view='list';limit=50;fq='';$('#search').value='';renderList();$('#pWords').scrollIntoView({block:'start'})}
+function openNewSet(){
+ editId=null;
+ $('#sheetBody').innerHTML=`<h2>Новый набор</h2><label class="l" for="nsName">Название</label><input id="nsName" placeholder="Например, Урок 12" maxlength="60"><p class="note" id="nsMsg">Новые слова будут попадать в этот набор, пока ты в нём.</p><div class="btns"><button class="b1" data-act="newsetok">Создать</button><button class="b2" data-act="close">Отмена</button></div>`;
+ $('#sheet').hidden=false;$('#nsName').focus();
 }
 function renderAll(){renderStats();renderList();if(PRESETS)renderPresets();if(tab==='train'&&!sess)renderSetup()}
 
@@ -285,7 +322,7 @@ function addPreset(i){
  const p=PRESETS.sets[i];if(!p)return;
  const have=new Set(Object.values(words).map(w=>norm(w.w)));let n=0;const t=Date.now();
  p.words.forEach((x,k)=>{if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:'',exRu:'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k};words[w.id]=w;outbox.push({a:'put',w});n++});
- persist();store(LS+'.out',outbox);flushSoon();fset=p.name;renderAll();
+ persist();store(LS+'.out',outbox);flushSoon();renderAll();
  toast(n?`Добавлено ${n} слов в «${p.name}»`:'Все слова из набора уже есть');
 }
 
@@ -305,7 +342,7 @@ function renderDraft(){
  <div class="btns"><button class="b1" data-act="dsave">Добавить в словарь</button><button class="b2" data-act="dcancel">Отмена</button></div>`;
 }
 async function lookup(q){
- draft={w:q,ipa:'',pos:'',opts:[],ex:'',exRu:'',forms:'',set:lastSet,loading:true};renderDraft();
+ draft={w:q,ipa:'',pos:'',opts:[],ex:'',exRu:'',forms:'',set:(view==='list'&&fset!=='*'&&!fq)?fset:lastSet,loading:true};renderDraft();
  if(!cfg.url){draft.loading=false;draft.note='Чтобы перевод подтягивался сам, подключи таблицу — жёлтая кнопка вверху. Пока впиши перевод вручную.';renderDraft();return}
  try{
   const r=await api('lookup',{q});
@@ -432,7 +469,11 @@ document.addEventListener('click',e=>{
  if(a==='exadd'){const box=document.getElementById(t.dataset.to);box.insertAdjacentHTML('beforeend',exRow('',''));box.lastElementChild.querySelector('input').focus();return}
  if(a==='exdel'){const box=t.closest('.exs');t.closest('.exrow').remove();if(!box.children.length)box.insertAdjacentHTML('beforeend',exRow('',''));return}
  if(a==='preset'){t.disabled=true;addPreset(+t.dataset.i);return}
- if(a==='setf'){fset=t.dataset.set;renderList();return}
+ if(a==='openset'){openSet(t.dataset.set);return}
+ if(a==='back'){view='sets';fset='*';newSet='';fq='';$('#search').value='';renderList();return}
+ if(a==='more'){limit+=50;renderList();return}
+ if(a==='newset'){openNewSet();return}
+ if(a==='newsetok'){const n=$('#nsName').value.replace(/\s+/g,' ').trim();if(!n){$('#nsMsg').textContent='Впиши название';return}newSet=n;lastSet=n;try{localStorage.setItem(LS+'.set',n)}catch(e){}closeSheet();openSet(n);$('#q').focus();return}
  if(a==='edit'){openEdit(t.dataset.id);return}
  if(a==='chip'){t.classList.toggle('on');return}
  if(a==='dsave'){saveDraft();return}
@@ -465,7 +506,7 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='ansf'){const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();answer(norm(v)===norm(w.w));renderQ()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
-$('#search').addEventListener('input',e=>{fq=e.target.value.trim();renderList()});
+$('#search').addEventListener('input',e=>{fq=e.target.value.trim();limit=50;renderList()});
 if(canSpeak){try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
  const unlock=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}};
  document.addEventListener('touchend',unlock,{once:true});document.addEventListener('click',unlock,{once:true});}
