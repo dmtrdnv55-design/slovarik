@@ -296,7 +296,7 @@ const MODES=[
 ];
 const canSpeak='speechSynthesis' in window;
 
-let words={},tab='words',fset='*',fq='',tset='*',tmode='cards',draft=null,sess=null,editId=null,lastSet='';
+let words={},tab='words',fset='*',fq='',tset='*',tmode='cards',tdir='en',draft=null,sess=null,editId=null,lastSet='';
 try{words=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){words={}}
 try{lastSet=localStorage.getItem(LS+'.set')||''}catch(e){}
 
@@ -384,6 +384,7 @@ function chipsHtml(cur,act){const s=setsList();return `<button class="chip${cur=
 function lvBars(l){l=l||0;let h='';for(let i=1;i<=6;i++)h+=`<i class="${i<=l?'f':''}"></i>`;return `<span class="lv" aria-label="Знание ${l} из 6">${h}</span>`}
 let view='sets',limit=50,newSet='',sortBy='new';
 try{sortBy=localStorage.getItem(LS+'.sort')||'new'}catch(e){}
+try{tdir=localStorage.getItem(LS+'.dir')||'en'}catch(e){}
 const coll=new Intl.Collator('en',{sensitivity:'base'});
 const SORTS={
  new:(a,b)=>(b.added||0)-(a.added||0),
@@ -583,6 +584,7 @@ function renderSetup(){
  if(tmode==='listen'&&!canSpeak)msg='Этот браузер не умеет произносить слова.';
  const ok=pool.length>=need&&!(tmode==='listen'&&!canSpeak);
  $('#tSetup').innerHTML=`<h2>Режим</h2><div class="modes">${MODES.map(m=>`<button class="mode${m.id===tmode?' on':''}" data-act="mode" data-mode="${m.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${m.i}</svg><b>${m.n}</b><span>${m.d}</span></button>`).join('')}</div>
+ ${tmode==='cards'||tmode==='choice'?`<h2>Направление</h2><div class="scroll" style="margin:10px 0 14px">${[['en','EN → RU'],['ru','RU → EN'],['mix','Вперемешку']].map(([d,n])=>`<button class="chip${tdir===d?' on':''}" data-act="dir" data-dir="${d}">${n}</button>`).join('')}</div>`:''}
  ${setsList().length>1?`<h2>Набор</h2><div class="scroll" style="margin:10px 0 14px">${chipsHtml(tset,'tsetf')}</div>`:''}
  <p class="note">${esc(msg)}</p><div class="btns"><button class="b1" data-act="start"${ok?'':' disabled style="opacity:.5"'}>Начать</button></div>`;
 }
@@ -590,7 +592,7 @@ function start(ids){
  let items;
  if(ids)items=ids;
  else{const pool=poolFor(tset);let due=pool.filter(isDue).sort((a,b)=>(a.lv||0)-(b.lv||0)||String(a.due).localeCompare(String(b.due)));if(!due.length)due=shuffle(pool);items=shuffle(due.slice(0,20)).map(w=>w.id)}
- sess={items,i:0,res:[],ans:null};$('#tSetup').hidden=true;$('#tPlay').hidden=false;renderQ();
+ sess={items,i:0,res:[],ans:null,dirs:items.map(()=>tdir==='mix'?(Math.random()<.5?'en':'ru'):tdir)};$('#tSetup').hidden=true;$('#tPlay').hidden=false;renderQ();
 }
 function grade(id,ok){
  const w=words[id];if(!w)return;const c={...w};
@@ -613,12 +615,15 @@ function renderQ(){
  const spk=canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:'';
  const reveal=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}<div style="font-size:20px;font-weight:600">${esc(w.tr)}</div>${exHtml(w)}`;
  let body='';
+ const ru=(tmode==='cards'||tmode==='choice')&&sess.dirs&&sess.dirs[sess.i]==='ru';
+ const ruQ=`<div class="big" style="font-size:28px">${esc(w.tr)}</div>${w.pos?`<div class="pos">${esc(w.pos)}</div>`:''}`;
  if(tmode==='cards'){
   body=sess.flip?`${reveal}<div class="btns" style="width:100%"><button class="b2" data-act="know" data-ok="0" style="flex:1">Не помню</button><button class="b1" data-act="know" data-ok="1">Помню</button></div>`
+   :ru?`${ruQ}<div class="btns" style="width:100%"><button class="b1" data-act="flip">Показать слово</button></div>`
    :`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}<div class="btns" style="width:100%"><button class="b1" data-act="flip">Показать перевод</button></div>`;
  }else if(tmode==='choice'){
-  if(!sess.opts){const others=shuffle(Object.values(words).filter(o=>o.id!==w.id&&String(o.tr).trim().toLowerCase()!==String(w.tr).trim().toLowerCase())).slice(0,3);sess.opts=shuffle([w,...others]).map(o=>({id:o.id,t:o.tr.split(',').slice(0,2).join(',')}))}
-  body=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}<div class="opts">${sess.opts.map((o,i)=>{let c='';if(sess.ans){if(o.id===w.id)c=' right';else if(sess.pick===i)c=' wrong'}return `<button class="opt${c}" data-act="opt" data-i="${i}">${esc(o.t)}</button>`}).join('')}</div>${sess.ans?`${exHtml(w)}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`:''}`;
+  if(!sess.opts){const k=ru?'w':'tr',lc=x=>String(x||'').trim().toLowerCase(),others=shuffle(Object.values(words).filter(o=>o.id!==w.id&&lc(o[k])!==lc(w[k]))).slice(0,3);sess.opts=shuffle([w,...others]).map(o=>({id:o.id,t:ru?o.w:o.tr.split(',').slice(0,2).join(',')}))}
+  body=`${ru?(sess.ans?`${ruQ}<div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}`:ruQ):`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}`}<div class="opts">${sess.opts.map((o,i)=>{let c='';if(sess.ans){if(o.id===w.id)c=' right';else if(sess.pick===i)c=' wrong'}return `<button class="opt${c}" data-act="opt" data-i="${i}">${esc(o.t)}</button>`}).join('')}</div>${sess.ans?`${exHtml(w)}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`:''}`;
  }else{
   const q=tmode==='write'?`<div class="big" style="font-size:28px">${esc(w.tr)}</div>${w.pos?`<div class="pos">${esc(w.pos)}</div>`:''}`:`<button class="b1" data-act="say" data-say="${esc(w.w)}" style="flex:none;padding:0 26px">Послушать ещё раз</button>`;
   body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?'Верно!':'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${reveal}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`
@@ -659,6 +664,7 @@ document.addEventListener('click',e=>{
  if(a==='esave'){const w=words[editId];if(!w)return closeSheet();const nw=$('#eW').value.trim(),tr=$('#eTr').value.trim();if(!nw||!tr){toast('Нужны слово и перевод');return}save({...w,w:nw,tr,ipa:$('#eIpa').value.trim(),pos:$('#ePos').value.trim(),...readEx('eExs'),set:$('#eSet').value.trim()});closeSheet();return}
  if(a==='edel'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно удалить?';return}const w=words[editId];remove(editId);closeSheet();if(w)toast(`«${w.w}» удалено`);return}
  if(a==='mode'){tmode=t.dataset.mode;renderSetup();return}
+ if(a==='dir'){tdir=t.dataset.dir;try{localStorage.setItem(LS+'.dir',tdir)}catch(x){}renderSetup();return}
  if(a==='tsetf'){tset=t.dataset.set;renderSetup();return}
  if(a==='start'){start();return}
  if(a==='retry'){start(sess.res.filter(r=>!r.ok).map(r=>r.id));return}
