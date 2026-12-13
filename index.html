@@ -11,7 +11,8 @@
 <link rel="icon" href="icon.png">
 <title>Meowcabulary</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="Pixellari.ttf" as="font" type="font/ttf" crossorigin>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f4fb,#0c0f22);--card:light-dark(#fff,#161a35);--ink:light-dark(#121530,#eef0ff);--mute:light-dark(#5b6184,#a4a9cf);--line:light-dark(#e2e4f1,#2a2f57);--acc:#3554ff;--acc2:light-dark(#2340e6,#8da0ff);--hi:#ffd23f;--bad:light-dark(#e23b3b,#ff7474);--ok:light-dark(#0f9e6e,#3ddc9f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -33,7 +34,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .top .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 h1{font-size:clamp(26px,7.2vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
 .brand{display:flex;align-items:center;gap:10px}
-.mascot{width:clamp(48px,12vw,64px);height:auto;flex:none}
+.mascot{width:clamp(48px,12vw,64px);height:auto;flex:none;image-rendering:pixelated}
 #sync{font-size:13px;background:rgba(255,255,255,.16);color:#fff;padding:4px 12px;border-radius:99px;white-space:nowrap;min-height:32px}
 #sync.warn{background:var(--hi);color:#121530;font-weight:600}
 #sync.icon{width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;border-radius:50%}
@@ -49,8 +50,8 @@ h1{font-size:clamp(26px,7.2vw,46px);line-height:1.05;margin:0;font-weight:800;le
 </style>
 <header class="top">
  <div class="wrap">
-  <div class="row"><div class="brand"><svg class="mascot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true"><path d="M20 58 L27 12 L56 34 Z" fill="#1d1d26"/><path d="M100 58 L93 12 L64 34 Z" fill="#1d1d26"/><path d="M28 44 L31 22 L46 34 Z" fill="#f4a3b8"/><path d="M92 44 L89 22 L74 34 Z" fill="#f4a3b8"/><ellipse cx="60" cy="66" rx="44" ry="40" fill="#1d1d26"/><path d="M60 38 C55 52 52 60 50 68 L70 68 C68 60 65 52 60 38 Z" fill="#fff"/><ellipse cx="60" cy="86" rx="27" ry="20" fill="#fff"/><ellipse cx="41" cy="62" rx="9.5" ry="10.5" fill="#c6e35a"/><ellipse cx="79" cy="62" rx="9.5" ry="10.5" fill="#c6e35a"/><ellipse cx="41" cy="63" rx="3.6" ry="8" fill="#121218"/><ellipse cx="79" cy="63" rx="3.6" ry="8" fill="#121218"/><circle cx="44" cy="58" r="2.4" fill="#fff"/><circle cx="82" cy="58" r="2.4" fill="#fff"/><path d="M54.5 76 H65.5 L60 82 Z" fill="#f08aa6"/><path d="M60 82 V85 M60 85 C57 90 51 90 49 86 M60 85 C63 90 69 90 71 86" fill="none" stroke="#2b2b36" stroke-width="2" stroke-linecap="round"/><path d="M44 84 L18 80 M44 88 L19 91 M76 84 L102 80 M76 88 L101 91" stroke="#c9cbd6" stroke-width="1.6" stroke-linecap="round"/></svg><h1>Meowcabulary</h1></div><button id="sync" class="icon" data-act="settings">…</button></div>
-  <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div><b id="sDue">0</b><span>повторить сегодня</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
+  <div class="row"><div class="brand"><img class="mascot" src="cat-head.png" alt="" width="52" height="52"><h1>MEOWCABULARY</h1></div><button id="sync" class="icon" data-act="settings">…</button></div>
+  <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div><b id="sDue">0</b><span>повторить</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
   <nav class="tabs"><button data-act="tab" data-tab="words" class="on">Слова</button><button data-act="tab" data-tab="train">Тренировка</button></nav>
   <form id="add" autocomplete="off"><input id="q" placeholder="Новое слово" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"><button>Перевести</button></form>
  </div>
@@ -145,6 +146,7 @@ textarea{min-height:120px}
   <button class="b2" id="moreBtn" data-act="more" hidden>Показать ещё</button>
  </section>
  <section id="vSets">
+ <div class="catrow"><img src="cat.png" alt="" width="68" height="128"><div class="say" id="catSay"></div></div>
  <p class="hint" id="setsHint" hidden>Мяу! Впиши слово сверху — перевод, транскрипция и пример подтянутся сами. Или добавь готовый набор ниже. Чтобы слова хранились в таблице и переводились автоматически, нажми на облачко рядом с названием.</p>
  <div class="setgrid" id="setgrid"></div>
  <details id="presetsBox">
@@ -195,6 +197,84 @@ h2{font-size:22px;margin:4px 0}
 @media(min-width:600px){.sheet{align-items:center}.sheet .card{border-radius:22px}}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90vw}
 </style>
+<style id="px16">
+/* ===== 16-bit skin ===== */
+@font-face{font-family:Pixellari;src:url(Pixellari.ttf) format("truetype");font-display:swap}
+:root,:root[data-theme=dark]{color-scheme:light;--bg:#eef0ff;--card:#fff;--ink:#14141f;--mute:#5b6184;--line:#d4d9f5;--acc:#3554ff;--acc2:#2338b8;--hi:#ffd23f;--bad:#c4303a;--ok:#2f8a2a}
+body{font:16px/1.4 Pixellari,ui-monospace,monospace;background:#eef0ff url(tile_bg.png) repeat;color:#14141f}
+input,textarea,select,.wt,.big,.ex,.opt,.plist div,.mist,.tr,.ipa,#draft .big{font-family:Inter,system-ui,sans-serif}
+.n,.card,.chip,.b1,.b2,.setc,.preset,.mode,.opt,#list,.plist,.say,#sync,.tabs button,#add input,#add button,input,textarea,select,.stats>div,.mascot,#toast,.due,.pbar{clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);border-radius:0!important}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid #ffd23f;outline-offset:-8px}
+/* light window */
+.card,.b2,.chip,.setc,.preset,.mode,.opt,#list,.plist,.say,#sync,.tabs button.on,#add input,input,textarea,select,.lhead .back{background:linear-gradient(180deg,#fff calc(100% - 12px),#eef0ff calc(100% - 12px) calc(100% - 6px),#e3e7fb calc(100% - 6px));border:0!important;box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #fff,inset 0 0 0 6px #d4d9f5;color:#14141f}
+input,textarea,select{padding:12px 14px}
+#search{background:#d4d9f5!important;box-shadow:inset 0 0 0 2px #14141f,inset 0 2px 0 2px #9aa3d6!important;padding-left:44px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1H1zM0 1h1v3H0zM4 1h1v3H4zM1 4h3v1H1zM4 5h1v1H4zM5 6h2v1H5zM5 5h1v1H5z' fill='%235b6184'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:15px center!important;background-size:14px 14px!important}
+/* dark window */
+.setc.all,.chip.on,.b1,.tabs button,.mode.on,#toast,.stats>div,.mascot{background:linear-gradient(180deg,#5a7bff 0 6px,#3554ff 6px calc(100% - 14px),#2f4bf0 calc(100% - 14px) calc(100% - 8px),#2338b8 calc(100% - 8px));border:0;box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #8da0ff;color:#fff;text-shadow:2px 2px 0 #13207f}
+.mode.on span{color:#e3e7fb!important}.mode.on svg{color:#ffd23f}
+/* yellow */
+#add button,.stats>div:nth-child(2),.due,#sync.warn{background:linear-gradient(180deg,#fff3b0 0 25%,#ffe066 25% 55%,#ffd23f 55% 80%,#e0a72a 80%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #fff3b0;color:#14141f;text-shadow:none}
+.b3{color:#c4303a}
+/* header */
+.top{background:#2338b8 url(tile_hdr.png) repeat;box-shadow:inset 0 -2px 0 #8da0ff,inset 0 -4px 0 #14141f;padding-bottom:22px}
+h1{font:32px/1 Pixellari,monospace;letter-spacing:-1px;text-shadow:2px 2px 0 #0b1a6b;white-space:nowrap}
+.mascot{width:60px;height:60px;padding:4px;box-sizing:border-box}
+#sync.icon{width:44px;height:44px;min-height:44px;color:#14141f}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.stats>div{padding:10px 10px 8px}.stats b{font:32px/1 Pixellari,monospace;font-weight:400}.stats span{font-size:16px;opacity:1}
+.tabs{background:none;padding:0;gap:12px;display:grid;grid-template-columns:1fr 1fr}
+.tabs button{min-height:44px;font-weight:400}
+.tabs button.on{color:#2338b8;text-shadow:none}
+.tabs button.on::before,summary::before{content:"";display:inline-block;width:8px;height:14px;margin-right:8px;vertical-align:-2px;background:#ffd23f;clip-path:polygon(0 0,2px 0,2px 2px,4px 2px,4px 4px,6px 4px,6px 6px,8px 6px,8px 8px,6px 8px,6px 10px,4px 10px,4px 12px,2px 12px,2px 14px,0 14px)}
+#add{gap:10px}#add input{padding:14px}#add button{font-weight:400;padding:0 16px}
+/* cat bubble */
+.catrow{display:flex;align-items:center;gap:16px;margin:2px 0 16px}
+.catrow img{image-rendering:pixelated;flex:none}
+.say{position:relative;flex:1;padding:12px 14px;line-height:1.35;clip-path:none;}
+.say::before{content:"";position:absolute;left:-10px;top:18px;width:12px;height:14px;background:#14141f;clip-path:polygon(0 50%,100% 0,100% 100%)}
+.hint{margin-top:-6px}
+/* buttons */
+.b1,.b2{min-height:48px;font-weight:400!important;padding:0 18px}
+.chip{border:0!important;min-height:40px;padding:6px 14px}
+.ic{color:#2338b8}
+/* lists & cards */
+#list li{border-top:2px solid #e3e7fb}#list li:first-child{border-top:0}
+#list{padding:4px}
+.lv{gap:2px}.lv i{width:6px;height:14px;border-radius:0;background:linear-gradient(#eef0ff 0 2px,#d4d9f5 2px 12px,#9aa3d6 12px)}
+.lv i.f{background:linear-gradient(#8da0ff 0 2px,#3554ff 2px 12px,#2338b8 12px)}
+.setc{padding:14px 16px 16px}.setc b{font:16px/1.2 Pixellari,monospace}.setc span{font-size:16px}
+.setc.all span{color:#e3e7fb}
+.setc.new{background:#fff;box-shadow:inset 0 0 0 2px #3554ff;color:#2338b8}
+.pbar{height:10px;background:#d4d9f5;box-shadow:inset 0 0 0 2px #14141f}
+.pbar i{background:linear-gradient(#8da0ff 0 2px,#3554ff 2px 6px,#2338b8 6px);margin:2px;height:6px}
+.setc.all .pbar{background:#13207f}.setc.all .pbar i{background:linear-gradient(#fff3b0 0 2px,#ffd23f 2px 6px,#e0a72a 6px)}
+.due{font-size:16px;padding:3px 8px}
+.preset{padding:12px 12px 12px 16px}.preset button{background:linear-gradient(180deg,#5a7bff 0 6px,#3554ff 6px 60%,#2338b8 60%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #8da0ff;border-radius:0;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);text-shadow:2px 2px 0 #13207f;font-weight:400}
+.preset button:disabled{background:#e3e7fb;color:#5b6184;text-shadow:none;box-shadow:inset 0 0 0 2px #9aa3d6}
+.plist li+li{border-top:2px solid #e3e7fb}
+summary{font-weight:400}summary::marker{content:""}
+.bar{height:10px;background:#d4d9f5;box-shadow:inset 0 0 0 2px #14141f}.bar i{background:linear-gradient(#8da0ff 0 2px,#3554ff 2px 6px,#2338b8 6px);margin:2px 0 2px 2px;height:6px}
+.mode{border:0!important;padding:16px}.mode b{font-weight:400}
+.opt{border:0!important;padding:14px 16px}
+.opt.right{background:linear-gradient(180deg,#d8f5c8 0 70%,#bfe8a8 70%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #6cc04a}
+.opt.wrong{background:linear-gradient(180deg,#ffd6d6 0 70%,#ffbcbc 70%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #ff5a5a}
+.res{font-weight:400}.res.y{color:#2f8a2a}.res.n{color:#c4303a}
+.stage{padding:30px 20px}
+.big{font-weight:800}
+#toast{border-radius:0;padding:10px 16px}
+.exrow .pair{border-left:2px solid #d4d9f5}
+.note,.hint,.lhead span{color:#5b6184}
+.sheet{background:rgba(20,20,31,.55)}
+.sheet .card{padding:22px 20px calc(22px + env(safe-area-inset-bottom))}
+.pfoot{background:#fff}
+.links a{color:#2338b8;font-weight:400}
+.sortrow select{background-image:none!important;padding-right:14px}
+#sync.warn svg{color:#14141f}
+.note,label.l,.links a,.lhead span,.sortrow span,.preset span,.plist span,.qhead,.more,.chip,.tag{font-size:16px!important}
+.setc .due{color:#14141f!important;text-shadow:none}
+.dhead input.big{background:none!important;box-shadow:none!important;clip-path:none;padding:4px 0;font-size:24px}
+.stats>div:nth-child(2) b,.stats>div:nth-child(2) span{text-shadow:none}
+</style>
 <div class="sheet" id="sheet" hidden><div class="card" id="sheetBody"></div></div>
 <div id="toast" hidden></div>
 
@@ -202,7 +282,7 @@ h2{font-size:22px;margin:4px 0}
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CAT='<svg class="mascot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true"><path d="M20 58 L27 12 L56 34 Z" fill="#1d1d26"/><path d="M100 58 L93 12 L64 34 Z" fill="#1d1d26"/><path d="M28 44 L31 22 L46 34 Z" fill="#f4a3b8"/><path d="M92 44 L89 22 L74 34 Z" fill="#f4a3b8"/><ellipse cx="60" cy="66" rx="44" ry="40" fill="#1d1d26"/><path d="M60 38 C55 52 52 60 50 68 L70 68 C68 60 65 52 60 38 Z" fill="#fff"/><ellipse cx="60" cy="86" rx="27" ry="20" fill="#fff"/><ellipse cx="41" cy="62" rx="9.5" ry="10.5" fill="#c6e35a"/><ellipse cx="79" cy="62" rx="9.5" ry="10.5" fill="#c6e35a"/><ellipse cx="41" cy="63" rx="3.6" ry="8" fill="#121218"/><ellipse cx="79" cy="63" rx="3.6" ry="8" fill="#121218"/><circle cx="44" cy="58" r="2.4" fill="#fff"/><circle cx="82" cy="58" r="2.4" fill="#fff"/><path d="M54.5 76 H65.5 L60 82 Z" fill="#f08aa6"/><path d="M60 82 V85 M60 85 C57 90 51 90 49 86 M60 85 C63 90 69 90 71 86" fill="none" stroke="#2b2b36" stroke-width="2" stroke-linecap="round"/><path d="M44 84 L18 80 M44 88 L19 91 M76 84 L102 80 M76 88 L101 91" stroke="#c9cbd6" stroke-width="1.6" stroke-linecap="round"/></svg>';
+const CAT='<img src="cat.png" alt="Кошка Meowcabulary" width="68" height="128" style="image-rendering:pixelated;display:block">';
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const LS='slovarik.v1', INT=[0,1,2,4,7,15,30];
 const MODES=[
@@ -230,6 +310,7 @@ const exPairs=w=>{const a=String(w.ex||'').split('\n'),b=String(w.exRu||'').spli
 const exRow=(en,ru)=>`<div class="exrow"><div class="pair"><input class="exEn" value="${esc(en)}" placeholder="Пример по-английски" aria-label="Пример"><input class="exRu" value="${esc(ru)}" placeholder="Перевод примера" aria-label="Перевод примера"></div><button type="button" class="ic" data-act="exdel" aria-label="Удалить пример">✕</button></div>`;
 const exEditor=(id,w)=>{const p=exPairs(w);return `<label class="l">Примеры</label><div class="exs" id="${id}">${(p.length?p:[['','']]).map(x=>exRow(x[0],x[1])).join('')}</div><button type="button" class="b2 more" data-act="exadd" data-to="${id}">+ ещё пример</button>`};
 const readEx=id=>{const en=[],ru=[];document.querySelectorAll('#'+id+' .exrow').forEach(r=>{const a=r.querySelector('.exEn').value.replace(/\s+/g,' ').trim(),b=r.querySelector('.exRu').value.replace(/\s+/g,' ').trim();if(a||b){en.push(a);ru.push(b)}});return{ex:en.join('\n'),exRu:ru.some(Boolean)?ru.join('\n'):''}};
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c};
 const norm=s=>String(s||'').toLowerCase().replace(/[’`]/g,"'").replace(/[^a-z' -]/g,'').replace(/^to /,'').replace(/\s+/g,' ').trim();
 
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
@@ -320,6 +401,8 @@ function renderList(){
  $('#vSets').hidden=listMode;$('#vList').hidden=!listMode;
  if(!listMode){
   $('#setsHint').hidden=!!all.length;
+  const dueN=all.filter(isDue).length;
+  $('#catSay').textContent=!all.length?'Мяу! Давай начнём: впиши первое слово сверху или добавь готовый набор.':dueN?`Мяу! ${dueN} ${plural(dueN,'слово ждёт','слова ждут','слов ждут')} повторения.`:'Мур! На сегодня всё повторено. Можно добавить новые слова.';
   $('#setgrid').innerHTML=(all.length?setCard('*',all,' all'):'')+sets.map(([n])=>setCard(n,all.filter(w=>setOf(w)===n))).join('')+`<button class="setc new" data-act="newset">+ Новый набор</button>`;
   return;
  }
@@ -479,7 +562,7 @@ function renderQ(){
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
   const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);
-  el.innerHTML=`<div class="card stage"><div style="width:84px">${CAT}</div><div class="big">${right} из ${sess.res.length}</div><p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
+  el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big">${right} из ${sess.res.length}</div><p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
   <div class="btns" style="width:100%">${wrong.length?`<button class="b1" data-act="retry">Повторить ошибки</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
   return;
  }
@@ -492,7 +575,7 @@ function renderQ(){
   body=sess.flip?`${reveal}<div class="btns" style="width:100%"><button class="b2" data-act="know" data-ok="0" style="flex:1">Не помню</button><button class="b1" data-act="know" data-ok="1">Помню</button></div>`
    :`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}<div class="btns" style="width:100%"><button class="b1" data-act="flip">Показать перевод</button></div>`;
  }else if(tmode==='choice'){
-  if(!sess.opts){const others=shuffle(Object.values(words).filter(o=>o.id!==w.id&&norm(o.tr)!==norm(w.tr))).slice(0,3);sess.opts=shuffle([w,...others]).map(o=>({id:o.id,t:o.tr.split(',').slice(0,2).join(',')}))}
+  if(!sess.opts){const others=shuffle(Object.values(words).filter(o=>o.id!==w.id&&String(o.tr).trim().toLowerCase()!==String(w.tr).trim().toLowerCase())).slice(0,3);sess.opts=shuffle([w,...others]).map(o=>({id:o.id,t:o.tr.split(',').slice(0,2).join(',')}))}
   body=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}<div class="opts">${sess.opts.map((o,i)=>{let c='';if(sess.ans){if(o.id===w.id)c=' right';else if(sess.pick===i)c=' wrong'}return `<button class="opt${c}" data-act="opt" data-i="${i}">${esc(o.t)}</button>`}).join('')}</div>${sess.ans?`${exHtml(w)}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`:''}`;
  }else{
   const q=tmode==='write'?`<div class="big" style="font-size:28px">${esc(w.tr)}</div>${w.pos?`<div class="pos">${esc(w.pos)}</div>`:''}`:`<button class="b1" data-act="say" data-say="${esc(w.w)}" style="flex:none;padding:0 26px">Послушать ещё раз</button>`;
