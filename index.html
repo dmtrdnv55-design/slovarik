@@ -82,8 +82,10 @@ label.l{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 <div class="wrap"><section id="draft" class="card" hidden></section></div>
 
 <style>
-main{padding:16px 0 40px}
-.filters{display:grid;gap:10px;margin-bottom:12px}
+main.wrap{padding-top:24px;padding-bottom:40px}
+#search{min-height:44px;border:0;border-radius:999px;padding:10px 16px 10px 44px;background:light-dark(#e6e8f5,#1c2146) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a80a3' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 15px center/19px}
+#search:focus{background-color:var(--card);outline:2px solid var(--acc);outline-offset:0}
+.filters{display:grid;gap:10px;margin-bottom:20px}
 .scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .scroll .chip{flex:none}
 #list{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
@@ -125,7 +127,7 @@ textarea{min-height:120px}
 </style>
 <main id="pWords" class="wrap">
  <div class="filters">
-  <input id="search" type="search" placeholder="Поиск по всем словам" autocapitalize="none">
+  <input id="search" type="search" placeholder="Поиск по словарю" autocapitalize="none">
  </div>
  <section id="vList" hidden>
   <div class="lhead"><button class="b2 back" data-act="back">← Наборы</button><div><b id="lTitle"></b><span id="lCount"></span></div></div>
