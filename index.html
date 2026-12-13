@@ -315,6 +315,24 @@ const exEditor=(id,w)=>{const p=exPairs(w);return `<label class="l">Пример
 const readEx=id=>{const en=[],ru=[];document.querySelectorAll('#'+id+' .exrow').forEach(r=>{const a=r.querySelector('.exEn').value.replace(/\s+/g,' ').trim(),b=r.querySelector('.exRu').value.replace(/\s+/g,' ').trim();if(a||b){en.push(a);ru.push(b)}});return{ex:en.join('\n'),exRu:ru.some(Boolean)?ru.join('\n'):''}};
 const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c};
 const norm=s=>String(s||'').toLowerCase().replace(/[’`]/g,"'").replace(/[^a-z' -]/g,'').replace(/^to /,'').replace(/\s+/g,' ').trim();
+/* lenient answer check for writing/listening */
+const CONTR=[["what's","what is"],["it's","it is"],["i'm","i am"],["you're","you are"],["we're","we are"],["they're","they are"],["he's","he is"],["she's","she is"],["that's","that is"],["there's","there is"],["here's","here is"],["let's","let us"],["can't","cannot"],["can not","cannot"],["won't","will not"],["don't","do not"],["doesn't","does not"],["didn't","did not"],["isn't","is not"],["aren't","are not"],["wasn't","was not"],["weren't","were not"],["haven't","have not"],["hasn't","has not"],["i'll","i will"],["i've","i have"],["i'd","i would"],["you'll","you will"],["it'll","it will"]];
+function loose(x){
+ let s=' '+String(x||'').toLowerCase().replace(/[’‘`´]/g,"'").replace(/\([^)]*\)|\[[^\]]*\]/g,' ')+' ';
+ s=s.replace(/[^a-z' -]/g,' ').replace(/\s+/g,' ');
+ CONTR.forEach(([a,b])=>{s=s.split(' '+a+' ').join(' '+b+' ')});
+ let t=s.replace(/-/g,' ').replace(/'/g,'').split(' ').filter(w=>w&&w!=='a'&&w!=='an'&&w!=='the');
+ if(t[0]==='to'&&t.length>1)t.shift();
+ return t.join(' ');
+}
+function lev(a,b){if(a===b)return 0;const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1),i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]?d[i-2][j-2]+1:99):j}return d[a.length][b.length]}
+function checkAns(v,w){
+ const a=loose(v);if(!a)return false;
+ const vars=[w.w,...String(w.w||'').split(/\s*[\/;]\s*/)].map(loose).filter(Boolean);
+ if(vars.includes(a))return 'ok';
+ for(const t of vars){const n=t.replace(/ /g,'').length,lim=n>=9?2:n>=5?1:0;if(lim&&lev(a,t)<=lim)return 'typo'}
+ return false;
+}
 
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
 let VOICES=[];
@@ -600,7 +618,7 @@ function grade(id,ok){
  words[id]=c;put(c);renderStats();
 }
 function answer(ok){if(sess.ans)return;sess.ans={ok};sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
-function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;renderQ()}
+function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;sess.prev=null;sess.typo=false;sess.typed='';renderQ()}
 function exHtml(w){return exPairs(w).map(([en,ru])=>`<p class="ex">${esc(en)}${ru?`<i>${esc(ru)}</i>`:''}</p>`).join('')}
 function renderQ(){
  const el=$('#tPlay');
@@ -626,7 +644,7 @@ function renderQ(){
   body=`${ru?(sess.ans?`${ruQ}<div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}`:ruQ):`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}`}<div class="opts">${sess.opts.map((o,i)=>{let c='';if(sess.ans){if(o.id===w.id)c=' right';else if(sess.pick===i)c=' wrong'}return `<button class="opt${c}" data-act="opt" data-i="${i}">${esc(o.t)}</button>`}).join('')}</div>${sess.ans?`${exHtml(w)}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`:''}`;
  }else{
   const q=tmode==='write'?`<div class="big" style="font-size:28px">${esc(w.tr)}</div>${w.pos?`<div class="pos">${esc(w.pos)}</div>`:''}`:`<button class="b1" data-act="say" data-say="${esc(w.w)}" style="flex:none;padding:0 26px">Послушать ещё раз</button>`;
-  body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?'Верно!':'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${reveal}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`
+  body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?(sess.typo?`Почти! Засчитано, но с опечаткой: «${esc(sess.typed)}»`:'Верно!'):'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${reveal}<div class="btns" style="width:100%">${!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-act="override" style="flex:1">Засчитать</button>`:''}<button class="b1" data-act="next">Дальше</button></div>`
    :`${q}<form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Напиши по-английски" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="b1" style="flex:none">OK</button></form><button class="b2" data-act="giveup" style="min-height:36px">Не знаю</button>`;
  }
  el.innerHTML=head+`<div class="card stage">${body}</div>`;
@@ -672,7 +690,8 @@ document.addEventListener('click',e=>{
  if(a==='flip'){sess.flip=true;renderQ();return}
  if(a==='know'){answer(t.dataset.ok==='1');next();return}
  if(a==='opt'){if(sess.ans)return;const i=+t.dataset.i;sess.pick=i;const ok=sess.opts[i].id===sess.items[sess.i];answer(ok);renderQ();if(ok){const at=sess.i;setTimeout(()=>{if(sess&&sess.i===at&&sess.ans)next()},800)}return}
- if(a==='giveup'){sess.typed='';answer(false);renderQ();return}
+ if(a==='giveup'){sess.typed='';sess.prev=null;answer(false);renderQ();return}
+ if(a==='override'){const id=sess.items[sess.i];if(sess.prev&&words[id]){words[id]=sess.prev;grade(id,true);const r=sess.res[sess.res.length-1];if(r&&r.id===id)r.ok=true;sess.ans={ok:true};sess.typo=false;sess.prev=null;renderQ()}return}
  if(a==='next'){next();return}
  if(a==='import'){
   const set=$('#impSet').value.trim();let n=0;
@@ -683,7 +702,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault();
  if(e.target.id==='add'){const q=$('#q').value.trim();if(q){$('#q').blur();lookup(q)}return}
- if(e.target.id==='ansf'){const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();answer(norm(v)===norm(w.w));renderQ()}
+ if(e.target.id==='ansf'){const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();sess.prev={...w};const r=checkAns(v,w);sess.typo=r==='typo';answer(!!r);renderQ()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 $('#sort').value=SORTS[sortBy]?sortBy:'new';
