@@ -73,6 +73,8 @@ label.l{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .ic{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--acc2);flex:none}
 .ic:hover{background:light-dark(#eef0fb,#232850)}
 .ic svg{width:22px;height:22px}
+.links{display:flex;gap:16px;flex-wrap:wrap;margin:-2px 0 4px}
+.links a{display:inline-flex;align-items:center;min-height:36px;font-size:14px;font-weight:600;color:var(--acc2);text-decoration:none}
 </style>
 <div class="wrap"><section id="draft" class="card" hidden></section></div>
 
@@ -171,6 +173,7 @@ const isDue=w=>!w.due||w.due<=today();
 const setOf=w=>w.set||'Общий';
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const camb=w=>{const s=encodeURIComponent(String(w||'').toLowerCase().trim().replace(/\s+/g,'-'));return `<div class="links"><a href="https://dictionary.cambridge.org/dictionary/english-russian/${s}" target="_blank" rel="noopener">Cambridge EN–RU ↗</a><a href="https://dictionary.cambridge.org/dictionary/english/${s}" target="_blank" rel="noopener">Cambridge English ↗</a></div>`};
 const norm=s=>String(s||'').toLowerCase().replace(/[’`]/g,"'").replace(/[^a-z' -]/g,'').replace(/^to /,'').replace(/\s+/g,' ').trim();
 
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
@@ -237,12 +240,12 @@ function renderDraft(){
  const el=$('#draft');if(!draft){el.hidden=true;el.innerHTML='';return}
  el.hidden=false;
  if(draft.loading){el.innerHTML=`<div class="load"><span class="dot"></span>Ищу перевод «${esc(draft.w)}»…</div>`;return}
- el.innerHTML=`<div class="dhead"><input class="big" id="dW" value="${esc(draft.w)}" aria-label="Слово" autocapitalize="none">${canSpeak?`<button class="ic" data-act="say" data-say="${esc(draft.w)}" aria-label="Произнести">${SPK}</button>`:''}</div>
+ el.innerHTML=`<div class="dhead"><input class="big" id="dW" value="${esc(draft.w)}" aria-label="Слово" autocapitalize="none">${canSpeak?`<button class="ic" data-act="say" data-say="${esc(draft.w)}" aria-label="Произнести">${SPK}</button>`:''}</div>${camb(draft.w)}
  <div class="grid2"><input id="dIpa" value="${esc(draft.ipa)}" placeholder="Транскрипция" aria-label="Транскрипция"><input id="dPos" value="${esc(draft.pos)}" placeholder="Часть речи" aria-label="Часть речи"></div>
  ${draft.forms?`<p class="note">Формы: ${esc(draft.forms)}</p>`:''}
  ${draft.opts.length?`<label class="l">Переводы — отметь нужные</label><div class="chips">${draft.opts.map((o,i)=>`<button class="chip${i<2?' on':''}" data-act="chip" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`:''}
  <label class="l" for="dExtra">${draft.opts.length?'Свой вариант':'Перевод'}</label><input id="dExtra" placeholder="через запятую">
- <label class="l" for="dEx">Пример</label><input id="dEx" value="${esc(draft.ex)}"><input id="dExRu" value="${esc(draft.exRu)}" placeholder="Перевод примера" style="margin-top:6px">
+ <label class="l" for="dEx">Пример</label><input id="dEx" value="${esc(draft.ex)}"><input id="dExRu" value="${esc(draft.exRu)}" placeholder="Перевод примера" style="margin-top:6px">${draft.exSrc?'<p class="note">Пример из Merriam-Webster, перевод — Google</p>':''}
  <label class="l" for="dSet">Набор</label><input id="dSet" list="setlist" value="${esc(draft.set)}" placeholder="Общий">
  ${draft.note?`<p class="note">${esc(draft.note)}</p>`:''}
  <div class="btns"><button class="b1" data-act="dsave">Добавить в словарь</button><button class="b2" data-act="dcancel">Отмена</button></div>`;
@@ -255,7 +258,7 @@ async function lookup(q){
   if(!draft)return;
   draft.w=String(r.word||q).trim();draft.ipa=String(r.ipa||'');draft.pos=String(r.pos||'');draft.forms=String(r.forms||'');
   draft.opts=Array.isArray(r.translations)?r.translations.map(String).filter(Boolean).slice(0,8):[];
-  draft.ex=String(r.example||'');draft.exRu=String(r.example_ru||'');
+  draft.ex=String(r.example||'');draft.exRu=String(r.example_ru||'');draft.exSrc=r.exampleSource==='mw';
   if(r.source==='google')draft.note='В Яндекс.Словаре не нашлось — перевод из Google Переводчика.';
   const dup=Object.values(words).find(w=>norm(w.w)===norm(draft.w));
   if(dup)draft.note=`Это слово уже есть в словаре: ${dup.tr}`;
@@ -279,7 +282,7 @@ function saveDraft(){
 /* edit sheet */
 function openEdit(id){
  const w=words[id];if(!w)return;editId=id;
- $('#sheetBody').innerHTML=`<div class="dhead"><input class="big" id="eW" value="${esc(w.w)}" aria-label="Слово" autocapitalize="none">${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</div>
+ $('#sheetBody').innerHTML=`<div class="dhead"><input class="big" id="eW" value="${esc(w.w)}" aria-label="Слово" autocapitalize="none">${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</div>${camb(w.w)}
  <div class="grid2"><input id="eIpa" value="${esc(w.ipa)}" placeholder="Транскрипция" aria-label="Транскрипция"><input id="ePos" value="${esc(w.pos)}" placeholder="Часть речи" aria-label="Часть речи"></div>
  ${w.forms?`<p class="note">Формы: ${esc(w.forms)}</p>`:''}
  <label class="l" for="eTr">Перевод</label><input id="eTr" value="${esc(w.tr)}">
