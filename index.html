@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Meowcabulary">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#3554ff">
+<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <title>Meowcabulary</title>
@@ -249,7 +250,7 @@ h1{font:32px/1 Pixellari,monospace;letter-spacing:-1px;text-shadow:2px 2px 0 #0b
 .pbar i{background:linear-gradient(#8da0ff 0 2px,#3554ff 2px 6px,#2338b8 6px);margin:2px;height:6px}
 .setc.all .pbar{background:#13207f}.setc.all .pbar i{background:linear-gradient(#fff3b0 0 2px,#ffd23f 2px 6px,#e0a72a 6px)}
 .due{font-size:16px;padding:3px 8px}
-.preset{padding:12px 12px 12px 16px}.preset button{background:linear-gradient(180deg,#5a7bff 0 6px,#3554ff 6px 60%,#2338b8 60%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #8da0ff;border-radius:0;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);text-shadow:2px 2px 0 #13207f;font-weight:400}
+.preset{padding:12px 12px 12px 16px}.pgh{margin:10px 0 0;font-size:16px;color:#2338b8}.preset button{background:linear-gradient(180deg,#5a7bff 0 6px,#3554ff 6px 60%,#2338b8 60%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #8da0ff;border-radius:0;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);text-shadow:2px 2px 0 #13207f;font-weight:400}
 .preset button:disabled{background:#e3e7fb;color:#5b6184;text-shadow:none;box-shadow:inset 0 0 0 2px #9aa3d6}
 .plist li+li{border-top:2px solid #e3e7fb}
 summary{font-weight:400;list-style:none}summary::marker{content:""}summary::-webkit-details-marker{display:none}
@@ -377,7 +378,7 @@ async function pull(){
 }
 
 /* header + list */
-function renderStats(){const a=Object.values(words);$('#sTotal').textContent=a.length;$('#sDue').textContent=a.filter(isDue).length;$('#sDone').textContent=a.filter(w=>(w.lv||0)>=5).length}
+function renderStats(){const a=Object.values(words),dn=a.filter(isDue).length;setBadge(dn);$('#sTotal').textContent=a.length;$('#sDue').textContent=dn;$('#sDone').textContent=a.filter(w=>(w.lv||0)>=5).length}
 function setsList(){const m={};Object.values(words).forEach(w=>{const s=setOf(w);m[s]=(m[s]||0)+1});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'ru'))}
 function chipsHtml(cur,act){const s=setsList();return `<button class="chip${cur==='*'?' on':''}" data-act="${act}" data-set="*">Все · ${Object.keys(words).length}</button>`+s.map(([n,c])=>`<button class="chip${cur===n?' on':''}" data-act="${act}" data-set="${esc(n)}">${esc(n)} · ${c}</button>`).join('')}
 function lvBars(l){l=l||0;let h='';for(let i=1;i<=6;i++)h+=`<i class="${i<=l?'f':''}"></i>`;return `<span class="lv" aria-label="Знание ${l} из 6">${h}</span>`}
@@ -435,8 +436,9 @@ async function loadPresets(){
 }
 function renderPresets(){
  const have=new Set(Object.values(words).map(w=>norm(w.w)));
- $('#presets').innerHTML=(PRESETS.sets||[]).map((p,i)=>{const total=p.words.length,got=p.words.filter(x=>have.has(norm(x[0]))).length,left=total-got;
-  return `<div class="preset"><div><b>${esc(p.name)}</b><span>${esc(p.desc||'')} · ${total} слов${got?` · уже есть ${got}`:''}</span></div><button data-act="popen" data-i="${i}"${left?'':' disabled'}>${left?'Выбрать':'Всё есть'}</button></div>`}).join('');
+ let grp='';
+ $('#presets').innerHTML=(PRESETS.sets||[]).map((p,i)=>{const g=(String(p.name).match(/\b(A1|A2|B1|B2|C1|C2)\b/)||[])[1]||'';const head=g&&g!==grp?`<p class="pgh">Уровень ${g}</p>`:'';grp=g||grp;const total=p.words.length,got=p.words.filter(x=>have.has(norm(x[0]))).length,left=total-got;
+  return head+`<div class="preset"><div><b>${esc(p.name)}</b><span>${esc(p.desc||'')} · ${total} слов${got?` · уже есть ${got}`:''}</span></div><button data-act="popen" data-i="${i}"${left?'':' disabled'}>${left?'Выбрать':'Всё есть'}</button></div>`}).join('');
 }
 function openPreset(i){
  const p=PRESETS.sets[i];if(!p)return;editId=null;
@@ -521,8 +523,9 @@ function openSettings(){
  <label class="l" for="cUrl">Адрес скрипта (заканчивается на /exec)</label><input id="cUrl" type="url" value="${esc(cfg.url||'')}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="none" autocorrect="off" spellcheck="false">
  <label class="l" for="cCode">Секретный код из скрипта</label><input id="cCode" value="${esc(cfg.code||'')}" autocapitalize="none" autocorrect="off" spellcheck="false">
  <p class="note" id="cMsg"></p>
- <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button><button class="b2" data-act="close">Закрыть</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div>`;
- $('#sheet').hidden=false;
+ <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button><button class="b2" data-act="close">Закрыть</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div>
+ <label class="l">Напоминания</label><p class="note" id="pMsg">Проверяю…</p><div class="btns" id="pBtns"></div>`;
+ $('#sheet').hidden=false;renderPush();
 }
 async function saveSettings(btn){
  const url=$('#cUrl').value.trim(),code=$('#cCode').value.trim(),msg=$('#cMsg');
@@ -532,6 +535,43 @@ async function saveSettings(btn){
  try{await api('list',{},{url,code});cfg={url,code,synced:cfg.url===url&&cfg.synced};store(LS+'.cfg',cfg);closeSheet();toast('Таблица подключена');pull()}
  catch(e){btn.disabled=false;msg.textContent=e.code==='auth'?'Код не совпадает с SECRET в скрипте.':'Не получилось достучаться до скрипта. Проверь адрес и что доступ открыт для «Все».'}
 }
+
+/* reminders (web push) */
+const VAPID_PUBLIC='BIqObDLQPXibaA8B1Z_f9CJKGyd_FdNW0ek8iOvhHmfFrR05GP5QR-GOJM-Hj32fua1THfPPkG8RWZ9K2ONFgjc';
+const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+async function pushReg(){return (await navigator.serviceWorker.getRegistration())||navigator.serviceWorker.register('sw.js')}
+async function renderPush(){
+ const m=$('#pMsg'),b=$('#pBtns');if(!m)return;b.innerHTML='';
+ if(!cfg.url){m.textContent='Сначала подключи таблицу — напоминания приходят по словам из неё.';return}
+ if(!pushOk()){m.textContent=/iP(hone|ad|od)/.test(navigator.userAgent)&&!isStandalone()?'Открой Meowcabulary с иконки на экране «Домой»: из Safari уведомления не работают.':'Этот браузер не умеет уведомления. На iPhone нужен iOS 16.4 или новее и запуск с экрана «Домой».';return}
+ if(Notification.permission==='denied'){m.textContent='Уведомления запрещены. Включи их: Настройки iPhone → Уведомления → Meowcabulary.';return}
+ let sub=null;try{sub=await (await pushReg()).pushManager.getSubscription()}catch(e){}
+ if(!$('#pMsg'))return;
+ m.textContent=sub?'Включены. Каждый вечер в 20:00 кот напомнит, если есть слова на повторение.':'Каждый вечер в 20:00 кот пришлёт уведомление, если есть слова на повторение.';
+ b.innerHTML=sub?'<button class="b3" data-act="pushoff">Выключить напоминания</button>':'<button class="b1" data-act="pushon">Включить напоминания</button>';
+}
+async function pushOn(btn){
+ const m=$('#pMsg');btn.disabled=true;
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){m.textContent='Без разрешения на уведомления напоминания не придут.';btn.disabled=false;return}
+  m.textContent='Включаю…';
+  const reg=await pushReg();await navigator.serviceWorker.ready;
+  const key=Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  await api('sub',{sub:sub.toJSON()});
+  toast('Мяу! Напоминания включены');renderStats();renderPush();
+ }catch(e){btn.disabled=false;m.textContent=e&&e.code==='action'?'Скрипт ещё старый: обнови его в Apps Script (новая версия развёртывания).':'Не получилось включить: '+(e&&(e.message||e.code)||e)}
+}
+async function pushOff(btn){
+ btn.disabled=true;
+ try{const sub=await (await pushReg()).pushManager.getSubscription();if(sub){const ep=sub.endpoint;await sub.unsubscribe();api('unsub',{endpoint:ep}).catch(()=>{})}
+  try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(x){}
+  toast('Напоминания выключены');renderPush()}
+ catch(e){btn.disabled=false;$('#pMsg').textContent='Не получилось выключить: '+(e&&e.message||e)}
+}
+function setBadge(n){try{if(navigator.setAppBadge&&'Notification' in window&&Notification.permission==='granted')(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}catch(e){}}
 
 /* training */
 function poolFor(set){return Object.values(words).filter(w=>set==='*'||setOf(w)===set)}
@@ -613,6 +653,8 @@ document.addEventListener('click',e=>{
  if(a==='close'){closeSheet();return}
  if(a==='settings'){openSettings();return}
  if(a==='cfgsave'){saveSettings(t);return}
+ if(a==='pushon'){pushOn(t);return}
+ if(a==='pushoff'){pushOff(t);return}
  if(a==='cfgoff'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно отключить?';return}cfg={};store(LS+'.cfg',cfg);closeSheet();setSync('none');toast('Отключено. Слова остались на этом устройстве');return}
  if(a==='esave'){const w=words[editId];if(!w)return closeSheet();const nw=$('#eW').value.trim(),tr=$('#eTr').value.trim();if(!nw||!tr){toast('Нужны слово и перевод');return}save({...w,w:nw,tr,ipa:$('#eIpa').value.trim(),pos:$('#ePos').value.trim(),...readEx('eExs'),set:$('#eSet').value.trim()});closeSheet();return}
  if(a==='edel'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно удалить?';return}const w=words[editId];remove(editId);closeSheet();if(w)toast(`«${w.w}» удалено`);return}
@@ -647,6 +689,7 @@ if(canSpeak){try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e
  document.addEventListener('touchend',unlock,{once:true});document.addEventListener('click',unlock,{once:true});}
 
 renderAll();setSync(cfg.url?'load':'none');pull();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#presetsBox').addEventListener('toggle',e=>{if(e.target.open)loadPresets()});
 if(!Object.keys(words).length){$('#presetsBox').open=true;loadPresets()}
 let lastPull=Date.now();
