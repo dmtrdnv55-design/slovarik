@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Словарик">
+<meta name="apple-mobile-web-app-title" content="Meowcabulary">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#3554ff">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<title>Словарик</title>
+<title>Meowcabulary</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap" rel="stylesheet">
 <style>
@@ -31,10 +31,14 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <style>
 .top{background:var(--acc);color:#fff;padding:calc(env(safe-area-inset-top) + 18px) 0 22px}
 .top .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
-h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h1{font-size:clamp(26px,7.2vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.brand{display:flex;align-items:center;gap:10px}
+.mascot{width:clamp(48px,12vw,64px);height:auto;flex:none}
 #sync{font-size:13px;background:rgba(255,255,255,.16);color:#fff;padding:4px 12px;border-radius:99px;white-space:nowrap;min-height:32px}
 #sync.warn{background:var(--hi);color:#121530;font-weight:600}
-.stats{display:flex;gap:22px;margin:14px 0 16px;flex-wrap:wrap}
+#sync.icon{width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;border-radius:50%}
+.top .row{align-items:center}
+.stats{display:flex;gap:22px;margin:14px 0 16px;flex-wrap:wrap;align-items:flex-end}
 .stats div{line-height:1.15}.stats b{display:block;font-size:28px;font-weight:800}.stats span{font-size:13px;opacity:.85}
 .tabs{display:flex;background:rgba(0,0,0,.18);border-radius:14px;padding:4px;margin-bottom:14px}
 .tabs button{flex:1;border-radius:11px;color:#fff;font-weight:600}
@@ -45,7 +49,7 @@ h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0;font-weight:800;lett
 </style>
 <header class="top">
  <div class="wrap">
-  <div class="row"><h1>Словарик</h1><button id="sync" data-act="settings">Загрузка…</button></div>
+  <div class="row"><div class="brand"><svg class="mascot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true"><path d="M20 58 L27 12 L56 34 Z" fill="#1d1d26"/><path d="M100 58 L93 12 L64 34 Z" fill="#1d1d26"/><path d="M28 44 L31 22 L46 34 Z" fill="#f4a3b8"/><path d="M92 44 L89 22 L74 34 Z" fill="#f4a3b8"/><ellipse cx="60" cy="66" rx="44" ry="40" fill="#1d1d26"/><path d="M60 38 C55 52 52 60 50 68 L70 68 C68 60 65 52 60 38 Z" fill="#fff"/><ellipse cx="60" cy="86" rx="27" ry="20" fill="#fff"/><ellipse cx="41" cy="62" rx="9.5" ry="10.5" fill="#c6e35a"/><ellipse cx="79" cy="62" rx="9.5" ry="10.5" fill="#c6e35a"/><ellipse cx="41" cy="63" rx="3.6" ry="8" fill="#121218"/><ellipse cx="79" cy="63" rx="3.6" ry="8" fill="#121218"/><circle cx="44" cy="58" r="2.4" fill="#fff"/><circle cx="82" cy="58" r="2.4" fill="#fff"/><path d="M54.5 76 H65.5 L60 82 Z" fill="#f08aa6"/><path d="M60 82 V85 M60 85 C57 90 51 90 49 86 M60 85 C63 90 69 90 71 86" fill="none" stroke="#2b2b36" stroke-width="2" stroke-linecap="round"/><path d="M44 84 L18 80 M44 88 L19 91 M76 84 L102 80 M76 88 L101 91" stroke="#c9cbd6" stroke-width="1.6" stroke-linecap="round"/></svg><h1>Meowcabulary</h1></div><button id="sync" class="icon" data-act="settings">…</button></div>
   <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div><b id="sDue">0</b><span>повторить сегодня</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
   <nav class="tabs"><button data-act="tab" data-tab="words" class="on">Слова</button><button data-act="tab" data-tab="train">Тренировка</button></nav>
   <form id="add" autocomplete="off"><input id="q" placeholder="Новое слово" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"><button>Перевести</button></form>
@@ -141,7 +145,7 @@ textarea{min-height:120px}
   <button class="b2" id="moreBtn" data-act="more" hidden>Показать ещё</button>
  </section>
  <section id="vSets">
- <p class="hint" id="setsHint" hidden>Впиши слово сверху — перевод, транскрипция и пример подтянутся сами. Или добавь готовый набор ниже.</p>
+ <p class="hint" id="setsHint" hidden>Мяу! Впиши слово сверху — перевод, транскрипция и пример подтянутся сами. Или добавь готовый набор ниже. Чтобы слова хранились в таблице и переводились автоматически, нажми на облачко рядом с названием.</p>
  <div class="setgrid" id="setgrid"></div>
  <details id="presetsBox">
   <summary>Готовые наборы</summary>
@@ -198,6 +202,7 @@ h2{font-size:22px;margin:4px 0}
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CAT='<svg class="mascot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true"><path d="M20 58 L27 12 L56 34 Z" fill="#1d1d26"/><path d="M100 58 L93 12 L64 34 Z" fill="#1d1d26"/><path d="M28 44 L31 22 L46 34 Z" fill="#f4a3b8"/><path d="M92 44 L89 22 L74 34 Z" fill="#f4a3b8"/><ellipse cx="60" cy="66" rx="44" ry="40" fill="#1d1d26"/><path d="M60 38 C55 52 52 60 50 68 L70 68 C68 60 65 52 60 38 Z" fill="#fff"/><ellipse cx="60" cy="86" rx="27" ry="20" fill="#fff"/><ellipse cx="41" cy="62" rx="9.5" ry="10.5" fill="#c6e35a"/><ellipse cx="79" cy="62" rx="9.5" ry="10.5" fill="#c6e35a"/><ellipse cx="41" cy="63" rx="3.6" ry="8" fill="#121218"/><ellipse cx="79" cy="63" rx="3.6" ry="8" fill="#121218"/><circle cx="44" cy="58" r="2.4" fill="#fff"/><circle cx="82" cy="58" r="2.4" fill="#fff"/><path d="M54.5 76 H65.5 L60 82 Z" fill="#f08aa6"/><path d="M60 82 V85 M60 85 C57 90 51 90 49 86 M60 85 C63 90 69 90 71 86" fill="none" stroke="#2b2b36" stroke-width="2" stroke-linecap="round"/><path d="M44 84 L18 80 M44 88 L19 91 M76 84 L102 80 M76 88 L101 91" stroke="#c9cbd6" stroke-width="1.6" stroke-linecap="round"/></svg>';
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const LS='slovarik.v1', INT=[0,1,2,4,7,15,30];
 const MODES=[
@@ -245,7 +250,11 @@ function say(t){
  try{if(!VOICES.length)loadVoices();const s=speechSynthesis;if(s.speaking||s.pending){s.cancel();setTimeout(()=>speakNow(t),80)}else speakNow(t)}
  catch(e){toast('Озвучка недоступна в этом браузере')}
 }
-function setSync(s){const el=$('#sync');el.textContent={ok:'Синхронизировано',saving:'Сохраняю…',offline:'Нет связи — сохраню позже',auth:'Неверный код доступа',none:'Подключить таблицу',load:'Загрузка…'}[s]||s;el.classList.toggle('warn',s==='none'||s==='auth')}
+const CLOUD='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18Z"/>';
+const SYNC_ICON={ok:CLOUD+'<path d="m9.5 13.5 2 2 3.5-4"/></svg>',saving:CLOUD+'<path d="M9 14h.01M12 14h.01M15 14h.01"/></svg>',offline:CLOUD+'<path d="M4 4l16 16"/></svg>',load:CLOUD+'</svg>',warn:CLOUD+'<path d="M12 10v3M12 15.5h.01"/></svg>'};
+function setSync(s){const el=$('#sync'),txt={ok:'Синхронизировано',saving:'Сохраняю…',offline:'Нет связи — сохраню позже',auth:'Неверный код',none:'Подключить',load:'Загрузка…'}[s]||s;
+ const warn=s==='none'||s==='auth';el.classList.toggle('warn',warn);el.title=txt;el.setAttribute('aria-label',txt+'. Настройки подключения');
+ el.innerHTML=warn?SYNC_ICON.warn:(SYNC_ICON[s]||SYNC_ICON.load)}
 
 /* storage: local copy + Google Sheet through Apps Script */
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
@@ -470,7 +479,7 @@ function renderQ(){
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
   const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);
-  el.innerHTML=`<div class="card stage"><div class="big">${right} из ${sess.res.length}</div><p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
+  el.innerHTML=`<div class="card stage"><div style="width:84px">${CAT}</div><div class="big">${right} из ${sess.res.length}</div><p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
   <div class="btns" style="width:100%">${wrong.length?`<button class="b1" data-act="retry">Повторить ошибки</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
   return;
  }
