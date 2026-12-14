@@ -282,6 +282,11 @@ summary::before{transition:transform .12s steps(2)}
 #tSetup .mode{grid-template-columns:24px minmax(0,1fr);column-gap:8px;row-gap:2px;align-items:center;padding:12px!important}
 #tSetup .mode svg{width:24px;height:24px}#tSetup .mode b{font-size:16px;line-height:1.15}#tSetup .mode span{grid-column:1/-1;font-size:12px;line-height:1.3}
 #tSetup .mode:last-child:nth-child(odd){grid-column:1/-1}
+/* cards & choice: question at the top, answers at the bottom of a screen-tall card */
+body.playing #tPlay .stage.m-cards,body.playing #tPlay .stage.m-choice{min-height:calc(100vh - 190px);min-height:calc(100svh - 150px - max(64px,calc(env(safe-area-inset-top) + 30px)))}
+#tPlay .stage.m-choice .opts{margin-top:auto}
+#tPlay .stage.m-cards>:first-child,#tPlay .stage.m-choice>:first-child{margin-top:auto}
+#tPlay .stage.m-cards>.btns:last-child,#tPlay .stage.m-choice>.btns:last-child{margin-top:auto}
 #tSetup .scroll{flex-wrap:wrap;overflow:visible}
 #tSetup .btns{position:sticky;bottom:0;z-index:2;margin:10px -16px 0;padding:14px 16px max(16px,calc(10px + env(safe-area-inset-bottom)));background:linear-gradient(rgba(238,240,255,0),#eef0ff 22px)}
 #tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
@@ -337,6 +342,10 @@ const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>ymd(new Date());
 const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const isDue=w=>!w.due||w.due<=today();
+/* «сегодня», «завтра», «через 5 дней», «12 марта» */
+const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+function relDay(d){if(!d)return 'сегодня';const p=String(d).split('-').map(Number);if(p.length<3||!p[0])return String(d);const t=new Date(p[0],p[1]-1,p[2]),n=new Date();n.setHours(0,0,0,0);const k=Math.round((t-n)/864e5);
+ if(k<0)return 'уже пора';if(k===0)return 'сегодня';if(k===1)return 'завтра';if(k===2)return 'послезавтра';if(k<=30)return `через ${k} ${plural(k,'день','дня','дней')}`;return `${p[2]} ${MONTHS[p[1]-1]}${p[0]!==n.getFullYear()?' '+p[0]:''}`}
 const isNew=w=>(w.lv||0)===0;                 // «изучить»: новые и скатившиеся к нулю
 const isRev=w=>(w.lv||0)>=1&&isDue(w);        // «повторить»: уже начатые, подошёл срок
 const setOf=w=>w.set||'Общий';
@@ -626,7 +635,7 @@ function openEdit(id){
  <label class="l" for="eTr">Перевод</label><input id="eTr" value="${esc(w.tr)}">
  ${exEditor('eExs',w)}
  <label class="l" for="eSet">Набор</label><input id="eSet" list="setlist" value="${esc(w.set)}" placeholder="Общий">
- <p class="note">Знание: ${w.lv||0} из 6 · следующее повторение: ${esc(w.due||today())}</p>
+ <p class="note">Знание: ${w.lv||0} из 6 · следующее повторение: ${esc(relDay(w.due))}</p>
  <div class="btns"><button class="b1" data-act="esave">Сохранить</button><button class="b2" data-act="close">Закрыть</button><button class="b3" data-act="edel">Удалить</button></div>`;
  $('#sheet').hidden=false;
 }
@@ -775,7 +784,7 @@ function renderQ(){
   body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?(sess.typo?`Почти! Засчитано, но с опечаткой: «${esc(sess.typed)}»`:'Верно!'):'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${overBtn()}${NEXT_FORM}${reveal}`
    :`${q}<form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Напиши по-английски" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="b1" style="flex:none">OK</button></form><button class="b2" data-act="giveup" style="min-height:36px">Не знаю</button>`;
  }
- el.innerHTML=head+`<div class="card stage">${body}</div>`;
+ el.innerHTML=head+`<div class="card stage m-${tmode}">${body}</div>`;
  checkStuck();
  if(tmode==='listen'&&!sess.ans)say(w.w);
  const a=$('#ans');if(a)a.focus();
@@ -803,7 +812,7 @@ document.addEventListener('click',e=>{
  if(a==='edit'){openEdit(t.dataset.id);return}
  if(a==='chip'){t.classList.toggle('on');return}
  if(a==='dsave'){saveDraft();return}
- if(a==='dcancel'){draft=null;renderDraft();return}
+ if(a==='dcancel'){draft=null;renderDraft();$('#q').value='';return}
  if(a==='close'){closeSheet();return}
  if(a==='settings'){openSettings();return}
  if(a==='syncnow'){if(!cfg.url||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
