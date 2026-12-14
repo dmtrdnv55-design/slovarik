@@ -272,7 +272,8 @@ summary::before{transition:transform .12s steps(2)}
 .res{font-weight:400}.res.y{color:#2f8a2a}.res.n{color:#c4303a}
 .stage{padding:30px 20px}
 /* answer buttons stay at the bottom of the screen while the card is long (iPhone) */
-#tPlay .stage>.btns:last-child{position:sticky;bottom:0;z-index:2;align-self:stretch;width:auto!important;margin:8px -20px -30px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
+#tPlay .stage>.btns:last-child{position:sticky;bottom:0;z-index:2;align-self:stretch;width:auto!important;margin:8px -20px -30px;padding:12px 20px max(26px,calc(14px + env(safe-area-inset-bottom)))}
+#tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
 .big{font-weight:800}
 #toast{border-radius:0;padding:10px 16px}
 .exrow .pair{border-left:2px solid #d4d9f5}
@@ -750,6 +751,7 @@ function renderQ(){
    :`${q}<form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Напиши по-английски" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="b1" style="flex:none">OK</button></form><button class="b2" data-act="giveup" style="min-height:36px">Не знаю</button>`;
  }
  el.innerHTML=head+`<div class="card stage">${body}</div>`;
+ checkStuck();
  if(tmode==='listen'&&!sess.ans)say(w.w);
  const a=$('#ans');if(a)a.focus();
 }
@@ -823,6 +825,9 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 $('#presetsBox').addEventListener('toggle',e=>{if(e.target.open)loadPresets()});
 if(!Object.keys(words).length){$('#presetsBox').open=true;loadPresets()}
 let lastPull=Date.now();
+/* white backing under the answer buttons only while they are pinned to the screen bottom */
+function checkStuck(){const bar=document.querySelector('#tPlay .stage>.btns:last-child');if(!bar)return;const s=bar.parentElement.getBoundingClientRect();bar.classList.toggle('stuck',s.bottom>innerHeight+1)}
+addEventListener('scroll',checkStuck,{passive:true});addEventListener('resize',checkStuck);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastPull>20000&&!sess){lastPull=Date.now();pull()}});
 }
 </script>
