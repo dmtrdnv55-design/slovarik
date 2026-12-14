@@ -719,7 +719,7 @@ function renderQ(){
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
   const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);
-  el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big">${right} из ${sess.res.length}</div><p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
+  el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big">${right} из ${sess.res.length}</div>${sess.early?`<p class="ex">Закончено досрочно: пройдено ${sess.res.length} из ${sess.early}. Остальные слова подождут следующей тренировки.</p>`:''}<p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
   <div class="btns" style="width:100%">${wrong.length?`<button class="b1" data-act="retry">Повторить ошибки</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
   return;
  }
@@ -788,7 +788,7 @@ document.addEventListener('click',e=>{
  if(a==='tsetf'){tset=t.dataset.set;renderSetup();return}
  if(a==='start'){start();return}
  if(a==='retry'){start(sess.res.filter(r=>!r.ok).map(r=>r.id));return}
- if(a==='tback'){sess=null;$('#tPlay').hidden=true;$('#tSetup').hidden=false;renderSetup();return}
+ if(a==='tback'){if(sess&&sess.res.length&&sess.i<sess.items.length){sess.early=sess.items.length;sess.i=sess.items.length;renderQ();window.scrollTo(0,0);return}sess=null;$('#tPlay').hidden=true;$('#tSetup').hidden=false;renderSetup();return}
  if(a==='flip'){sess.flip=true;renderQ();return}
  if(a==='know'){answer(t.dataset.ok==='1');next();return}
  if(a==='opt'){if(sess.ans)return;const i=+t.dataset.i;sess.pick=i;const ok=sess.opts[i].id===sess.items[sess.i];answer(ok);renderQ();if(ok){const at=sess.i;setTimeout(()=>{if(sess&&sess.i===at&&sess.ans)next()},800)}return}
