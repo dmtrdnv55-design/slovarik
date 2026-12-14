@@ -124,6 +124,7 @@ textarea{min-height:120px}
 .back{flex:none;padding:0 14px}
 .sortrow{display:flex;align-items:center;gap:10px;margin:-2px 0 12px}.sortrow span{font-size:14px;color:var(--mute);flex:none}.sortrow select{flex:1;min-height:44px;appearance:none;-webkit-appearance:none;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6184' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center/18px;padding-right:40px}
 #moreBtn{width:100%;margin-top:10px}
+.setacts{display:flex;gap:8px;margin:0 0 12px}.setacts button{flex:1;min-height:44px}
 .fillrow{display:flex;align-items:center;gap:10px;margin:-2px 0 12px;font-size:14px;color:var(--mute)}.fillrow span{flex:1}.fillrow button{flex:none;min-height:40px}
 .hint{color:var(--mute);margin:4px 0 14px}
 .plist{list-style:none;padding:0;margin:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -141,6 +142,7 @@ textarea{min-height:120px}
  </div>
  <section id="vList" hidden>
   <div class="lhead"><button class="b2 back" data-act="back">← Наборы</button><div><b id="lTitle"></b><span id="lCount"></span></div></div>
+  <div class="setacts" id="setActs" hidden></div>
   <label class="sortrow"><span>Сортировка</span><select id="sort" aria-label="Сортировка">
    <option value="new">Сначала новые</option><option value="old">Сначала старые</option>
    <option value="az">По алфавиту A→Z</option><option value="za">По алфавиту Z→A</option>
@@ -274,6 +276,12 @@ summary::before{transition:transform .12s steps(2)}
 .stage{padding:30px 20px}
 /* answer buttons stay at the bottom of the screen while the card is long (iPhone) */
 #tPlay .stage>.btns:last-child{position:sticky;bottom:0;z-index:2;align-self:stretch;width:auto!important;margin:8px -20px -30px;padding:12px 20px max(26px,calc(14px + env(safe-area-inset-bottom)))}
+/* training setup: compact mode grid, «Начать» pinned to the bottom */
+#tSetup .modes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+#tSetup .mode{grid-template-columns:24px minmax(0,1fr);column-gap:8px;row-gap:2px;align-items:center;padding:12px!important}
+#tSetup .mode svg{width:24px;height:24px}#tSetup .mode b{font-size:16px;line-height:1.15}#tSetup .mode span{grid-column:1/-1;font-size:12px;line-height:1.3}
+#tSetup .mode:last-child:nth-child(odd){grid-column:1/-1}
+#tSetup .btns{position:sticky;bottom:0;z-index:2;margin:10px -16px 0;padding:14px 16px max(16px,calc(10px + env(safe-area-inset-bottom)));background:linear-gradient(rgba(238,240,255,0),#eef0ff 22px)}
 #tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
 .big{font-weight:800}
 #toast{border-radius:0;padding:10px 16px}
@@ -289,6 +297,15 @@ summary::before{transition:transform .12s steps(2)}
 .setc .due{color:#14141f!important;text-shadow:none}
 .dhead input.big{background:none!important;box-shadow:none!important;clip-path:none;padding:4px 0;font-size:24px}
 .stats>div.hot b,.stats>div.hot span{text-shadow:none}
+.stats span{white-space:nowrap}
+/* compact header on phones: more room for the content */
+@media(max-width:520px){
+.top{padding:calc(env(safe-area-inset-top) + 10px) 0 14px}
+.mascot{width:44px;height:44px;padding:3px}h1{font-size:26px}#sync.icon{width:36px;height:36px;min-height:36px}
+.stats{margin:10px 0 12px;gap:6px}.stats>div{padding:6px 7px 5px!important}.stats b{font-size:24px!important}.stats span{font-size:12px!important}
+.tabs{gap:8px}.tabs button{min-height:40px}.tabs{margin-bottom:10px}
+#add input{padding:11px 12px}#add button{min-height:44px}
+}
 </style>
 <div class="sheet" id="sheet" hidden><div class="card" id="sheetBody"></div></div>
 <div id="toast" hidden></div>
@@ -465,6 +482,8 @@ function renderList(){
  }
  const arr=all.filter(w=>(q||fset==='*'||setOf(w)===fset)&&(!q||(w.w||'').toLowerCase().includes(q)||(w.tr||'').toLowerCase().includes(q))).sort(SORTS[sortBy]||SORTS.new);
  $('#lTitle').textContent=q?'Поиск':fset==='*'?'Все слова':fset;
+ {const sa=$('#setActs'),nw=q?0:arr.filter(isNew).length,rev=q?0:arr.filter(isRev).length;sa.hidden=!(nw||rev);
+  sa.innerHTML=(nw?`<button class="b1" data-act="quick" data-kind="new" data-set="${esc(fset)}">Изучить ${nw} ▸</button>`:'')+(rev?`<button class="${nw?'b2':'b1'}" data-act="quick" data-kind="rev" data-set="${esc(fset)}">Повторить ${rev} ▸</button>`:'')}
  $('#lCount').textContent=arr.length?`${arr.length} слов`:'';
  $('#list').innerHTML=arr.slice(0,limit).map(wordRow).join('');
  $('#list').hidden=!arr.length;
@@ -719,6 +738,9 @@ function grade(id,ok){
 function answer(ok){if(sess.ans)return;sess.ans={ok};sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
 function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;sess.prev=null;sess.typo=false;sess.form=false;sess.gap=null;sess.typed='';renderQ()}
 function exHtml(w){return exPairs(w).map(([en,ru])=>`<p class="ex">${esc(en)}${ru?`<i>${esc(ru)}</i>`:''}</p>`).join('')}
+/* typing modes: after an answer the input stays (keyboard stays open), Enter goes to the next word */
+const NEXT_FORM=`<form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Enter — дальше" aria-label="Нажми Enter, чтобы перейти дальше" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"><button class="b1" style="flex:none">Дальше</button></form>`;
+const overBtn=()=>!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-act="override" style="min-height:34px;padding:0 14px;font-size:14px">Засчитать — я был прав</button>`:'';
 function renderQ(){
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
@@ -744,11 +766,11 @@ function renderQ(){
  }else if(tmode==='gap'){
   if(!sess.gap){const g=gapsOf(w);if(!g.length){next();return}sess.gap=g[Math.floor(Math.random()*g.length)]}
   const g=sess.gap,sent=f=>`<div class="gap">${esc(g.pre)}<u>${f?esc(g.ans):'&nbsp;'}</u>${esc(g.post)}</div>`,ru=g.ru?`<p class="ex">${esc(g.ru)}</p>`:'';
-  body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?(sess.typo?`Почти! Засчитано, но с опечаткой: «${esc(sess.typed)}»`:sess.form?`Засчитано! Здесь нужна форма «${esc(g.ans)}»`:'Верно!'):'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${sent(true)}${ru}<div class="big" style="font-size:26px">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}<div style="font-size:18px;font-weight:600">${esc(w.tr)}</div><div class="btns" style="width:100%">${!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-act="override" style="flex:1">Засчитать</button>`:''}<button class="b1" data-act="next">Дальше</button></div>`
+  body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?(sess.typo?`Почти! Засчитано, но с опечаткой: «${esc(sess.typed)}»`:sess.form?`Засчитано! Здесь нужна форма «${esc(g.ans)}»`:'Верно!'):'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${overBtn()}${NEXT_FORM}${sent(true)}${ru}<div class="big" style="font-size:26px">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}<div style="font-size:18px;font-weight:600">${esc(w.tr)}</div>`
    :`${sent(false)}${ru}<div class="pos" style="margin:4px 0 0;font-size:15px">подсказка: ${esc(w.tr)}</div><form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Какое слово пропущено?" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="b1" style="flex:none">OK</button></form><button class="b2" data-act="giveup" style="min-height:36px">Не знаю</button>`;
  }else{
   const q=tmode==='write'?`<div class="big" style="font-size:28px">${esc(w.tr)}</div>${w.pos?`<div class="pos">${esc(w.pos)}</div>`:''}`:`<button class="b1" data-act="say" data-say="${esc(w.w)}" style="flex:none;padding:0 26px">Послушать ещё раз</button>`;
-  body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?(sess.typo?`Почти! Засчитано, но с опечаткой: «${esc(sess.typed)}»`:'Верно!'):'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${reveal}<div class="btns" style="width:100%">${!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-act="override" style="flex:1">Засчитать</button>`:''}<button class="b1" data-act="next">Дальше</button></div>`
+  body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?(sess.typo?`Почти! Засчитано, но с опечаткой: «${esc(sess.typed)}»`:'Верно!'):'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${overBtn()}${NEXT_FORM}${reveal}`
    :`${q}<form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Напиши по-английски" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="b1" style="flex:none">OK</button></form><button class="b2" data-act="giveup" style="min-height:36px">Не знаю</button>`;
  }
  el.innerHTML=head+`<div class="card stage">${body}</div>`;
@@ -809,7 +831,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault();
  if(e.target.id==='add'){const q=$('#q').value.trim();if(q){$('#q').blur();lookup(q)}return}
- if(e.target.id==='ansf'){const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();sess.prev={...w};const r=tmode==='gap'&&sess.gap?(checkAns(v,{w:sess.gap.ans})||(checkAns(v,w)==='ok'?'form':false)):checkAns(v,w);sess.typo=r==='typo';sess.form=r==='form';answer(!!r);renderQ()}
+ if(e.target.id==='ansf'){if(sess&&sess.ans){next();return}const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();sess.prev={...w};const r=tmode==='gap'&&sess.gap?(checkAns(v,{w:sess.gap.ans})||(checkAns(v,w)==='ok'?'form':false)):checkAns(v,w);sess.typo=r==='typo';sess.form=r==='form';answer(!!r);renderQ()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();
  if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('quick')){e.preventDefault();e.target.click()}});
