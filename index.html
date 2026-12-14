@@ -38,7 +38,8 @@ h1{font-size:clamp(26px,7.2vw,46px);line-height:1.05;margin:0;font-weight:800;le
 .mascot{width:clamp(48px,12vw,64px);height:auto;flex:none;image-rendering:pixelated}
 #sync{font-size:13px;background:rgba(255,255,255,.16);color:#fff;padding:4px 12px;border-radius:99px;white-space:nowrap;min-height:32px}
 #sync.warn{background:var(--hi);color:#121530;font-weight:600}
-#sync.icon{width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;border-radius:50%}
+#sync.icon,#gear{width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;border-radius:50%}
+#gear{background:rgba(255,255,255,.16);color:#fff}.hbtns{display:flex;gap:8px;flex:none}
 .top .row{align-items:center}
 .stats{display:flex;gap:22px;margin:14px 0 16px;flex-wrap:wrap;align-items:flex-end}
 .stats div{line-height:1.15}.stats b{display:block;font-size:28px;font-weight:800}.stats span{font-size:13px;opacity:.85}
@@ -51,7 +52,7 @@ h1{font-size:clamp(26px,7.2vw,46px);line-height:1.05;margin:0;font-weight:800;le
 </style>
 <header class="top">
  <div class="wrap">
-  <div class="row"><div class="brand"><img class="mascot" src="cat-head.png" alt="" width="52" height="52"><h1>MEOWCABULARY</h1></div><button id="sync" class="icon" data-act="settings">…</button></div>
+  <div class="row"><div class="brand"><img class="mascot" src="cat-head.png" alt="" width="52" height="52"><h1>MEOWCABULARY</h1></div><div class="hbtns"><button id="sync" class="icon" data-act="syncnow">…</button><button id="gear" class="icon" data-act="settings" aria-label="Настройки и напоминания" title="Настройки и напоминания"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div>
   <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div class="hot quick" id="qNew" data-act="quick" data-kind="new" role="button" tabindex="0"><b id="sNew">0</b><span>изучить</span></div><div class="hot quick" id="qRev" data-act="quick" data-kind="rev" role="button" tabindex="0"><b id="sDue">0</b><span>повторить</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
   <nav class="tabs"><button data-act="tab" data-tab="words" class="on">Слова</button><button data-act="tab" data-tab="train">Тренировка</button></nav>
   <form id="add" autocomplete="off"><input id="q" placeholder="Новое слово" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"><button>Перевести</button></form>
@@ -155,7 +156,7 @@ textarea{min-height:120px}
  </section>
  <section id="vSets">
  <div class="catrow"><img src="cat.png" alt="" width="68" height="128"><div class="say" id="catSay"></div></div>
- <p class="hint" id="setsHint" hidden>Мяу! Впиши слово сверху — перевод, транскрипция и пример подтянутся сами. Или добавь готовый набор ниже. Чтобы слова хранились в таблице и переводились автоматически, нажми на облачко рядом с названием.</p>
+ <p class="hint" id="setsHint" hidden>Чтобы слова хранились в Google Таблице, синхронизировались между устройствами и переводились автоматически, нажми ⚙ вверху.</p>
  <div class="setgrid" id="setgrid"></div>
  <details id="presetsBox">
   <summary>Готовые наборы</summary>
@@ -213,10 +214,10 @@ h2{font-size:22px;margin:4px 0}
 :root,:root[data-theme=dark]{color-scheme:light;--bg:#eef0ff;--card:#fff;--ink:#14141f;--mute:#5b6184;--line:#d4d9f5;--acc:#3554ff;--acc2:#2338b8;--hi:#ffd23f;--bad:#c4303a;--ok:#2f8a2a}
 body{font:16px/1.4 Pixellari,ui-monospace,monospace;background:#eef0ff url(tile_bg.png) repeat;color:#14141f}
 input,textarea,select,.wt,.big,.ex,.opt,.plist div,.mist,.tr,.ipa,#draft .big{font-family:Inter,system-ui,sans-serif}
-.n,.card,.chip,.b1,.b2,.setc,.preset,.mode,.opt,#list,.plist,.say,#sync,.tabs button,#add input,#add button,input,textarea,select,.stats>div,.mascot,#toast,.due,.pbar{clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);border-radius:0!important}
+.n,.card,.chip,.b1,.b2,.setc,.preset,.mode,.opt,#list,.plist,.say,#sync,#gear,.tabs button,#add input,#add button,input,textarea,select,.stats>div,.mascot,#toast,.due,.pbar{clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);border-radius:0!important}
 input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid #ffd23f;outline-offset:-8px}
 /* light window */
-.card,.b2,.chip,.setc,.preset,.mode,.opt,#list,.plist,.say,#sync,.tabs button.on,#add input,input,textarea,select,.lhead .back{background:linear-gradient(180deg,#fff calc(100% - 12px),#eef0ff calc(100% - 12px) calc(100% - 6px),#e3e7fb calc(100% - 6px));border:0!important;box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #fff,inset 0 0 0 6px #d4d9f5;color:#14141f}
+.card,.b2,.chip,.setc,.preset,.mode,.opt,#list,.plist,.say,#sync,#gear,.tabs button.on,#add input,input,textarea,select,.lhead .back{background:linear-gradient(180deg,#fff calc(100% - 12px),#eef0ff calc(100% - 12px) calc(100% - 6px),#e3e7fb calc(100% - 6px));border:0!important;box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #fff,inset 0 0 0 6px #d4d9f5;color:#14141f}
 input,textarea,select{padding:12px 14px}
 #search{background:#d4d9f5!important;box-shadow:inset 0 0 0 2px #14141f,inset 0 2px 0 2px #9aa3d6!important;padding-left:44px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1H1zM0 1h1v3H0zM4 1h1v3H4zM1 4h3v1H1zM4 5h1v1H4zM5 6h2v1H5zM5 5h1v1H5z' fill='%235b6184'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:15px center!important;background-size:14px 14px!important}
 /* dark window */
@@ -229,7 +230,7 @@ input,textarea,select{padding:12px 14px}
 .top{background:#2338b8 url(tile_hdr.png) repeat;box-shadow:inset 0 -2px 0 #8da0ff,inset 0 -4px 0 #14141f;padding-bottom:22px}
 h1{font:32px/1 Pixellari,monospace;letter-spacing:-1px;text-shadow:2px 2px 0 #0b1a6b;white-space:nowrap}
 .mascot{width:60px;height:60px;padding:4px;box-sizing:border-box}
-#sync.icon{width:44px;height:44px;min-height:44px;color:#14141f}
+#sync.icon,#gear{width:44px;height:44px;min-height:44px;color:#14141f}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
 @media(max-width:420px){.stats>div{padding:8px 7px 6px}.stats b{font-size:26px!important}.stats span{font-size:13px!important}}
 .stats>div{padding:10px 10px 8px}.stats b{font:32px/1 Pixellari,monospace;font-weight:400}.stats span{font-size:16px;opacity:1}
@@ -281,6 +282,7 @@ summary::before{transition:transform .12s steps(2)}
 #tSetup .mode{grid-template-columns:24px minmax(0,1fr);column-gap:8px;row-gap:2px;align-items:center;padding:12px!important}
 #tSetup .mode svg{width:24px;height:24px}#tSetup .mode b{font-size:16px;line-height:1.15}#tSetup .mode span{grid-column:1/-1;font-size:12px;line-height:1.3}
 #tSetup .mode:last-child:nth-child(odd){grid-column:1/-1}
+#tSetup .scroll{flex-wrap:wrap;overflow:visible}
 #tSetup .btns{position:sticky;bottom:0;z-index:2;margin:10px -16px 0;padding:14px 16px max(16px,calc(10px + env(safe-area-inset-bottom)));background:linear-gradient(rgba(238,240,255,0),#eef0ff 22px)}
 #tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
 .big{font-weight:800}
@@ -301,7 +303,7 @@ summary::before{transition:transform .12s steps(2)}
 /* compact header on phones: more room for the content */
 @media(max-width:520px){
 .top{padding:calc(env(safe-area-inset-top) + 10px) 0 14px}
-.mascot{width:44px;height:44px;padding:3px}h1{font-size:26px}#sync.icon{width:36px;height:36px;min-height:36px}
+.mascot{width:44px;height:44px;padding:3px}h1{font-size:26px}#sync.icon,#gear{width:36px;height:36px;min-height:36px}
 .stats{margin:10px 0 12px;gap:6px}.stats>div{padding:6px 7px 5px!important}.stats b{font-size:24px!important}.stats span{font-size:12px!important}
 .tabs{gap:8px}.tabs button{min-height:40px}.tabs{margin-bottom:10px}
 #add input{padding:11px 12px}#add button{min-height:44px}
@@ -387,7 +389,7 @@ function say(t){
 const CLOUD='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18Z"/>';
 const SYNC_ICON={ok:CLOUD+'<path d="m9.5 13.5 2 2 3.5-4"/></svg>',saving:CLOUD+'<path d="M9 14h.01M12 14h.01M15 14h.01"/></svg>',offline:CLOUD+'<path d="M4 4l16 16"/></svg>',load:CLOUD+'</svg>',warn:CLOUD+'<path d="M12 10v3M12 15.5h.01"/></svg>'};
 function setSync(s){const el=$('#sync'),txt={ok:'Синхронизировано',saving:'Сохраняю…',offline:'Нет связи — сохраню позже',auth:'Неверный код',none:'Подключить',load:'Загрузка…'}[s]||s;
- const warn=s==='none'||s==='auth';el.classList.toggle('warn',warn);el.title=txt;el.setAttribute('aria-label',txt+'. Настройки подключения');
+ const warn=s==='none'||s==='auth';el.classList.toggle('warn',warn);el.title=txt;el.setAttribute('aria-label',txt+(warn?'. Открыть настройки подключения':'. Нажми, чтобы синхронизировать сейчас'));el.title=warn?txt:txt+' — нажми, чтобы обновить';
  el.innerHTML=warn?SYNC_ICON.warn:(SYNC_ICON[s]||SYNC_ICON.load)}
 
 /* storage: local copy + Google Sheet through Apps Script */
@@ -447,7 +449,7 @@ const SORTS={
  due:(a,b)=>String(a.due||'').localeCompare(String(b.due||''))||(a.lv||0)-(b.lv||0)};
 function wordRow(w){return `<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}${w.forms?` · ${esc(w.forms)}`:''}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`}
 function setCard(name,arr,cls){const n=arr.length,done=arr.filter(w=>(w.lv||0)>=5).length,learn=arr.filter(w=>(w.lv||0)>=1&&(w.lv||0)<5).length,nw=arr.filter(isNew).length,rev=arr.filter(isRev).length,pc=x=>n?x/n*100:0;
- return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} ${plural(n,'слово','слова','слов')} · изучаю ${learn} · выучено ${done}</span><span class="pbar" aria-label="Выучено ${done}, изучаю ${learn} из ${n}"><i style="width:${pc(done)}%"></i><i class="p" style="width:${pc(learn)}%"></i></span>${nw||rev?`<span class="dues">${nw?`<span class="due quick" data-act="quick" data-kind="new" data-set="${esc(name)}" role="button" aria-label="Изучить новые слова набора: ${nw}">изучить: ${nw} ▸</span>`:''}${rev?`<span class="due quick" data-act="quick" data-kind="rev" data-set="${esc(name)}" role="button" aria-label="Повторить слова набора: ${rev}">повторить: ${rev} ▸</span>`:''}</span>`:''}</button>`}
+ return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} ${plural(n,'слово','слова','слов')} · в процессе ${learn} · выучено ${done}</span><span class="pbar" aria-label="Выучено ${done}, в процессе ${learn} из ${n}"><i style="width:${pc(done)}%"></i><i class="p" style="width:${pc(learn)}%"></i></span>${nw||rev?`<span class="dues">${nw?`<span class="due quick" data-act="quick" data-kind="new" data-set="${esc(name)}" role="button" aria-label="Изучить новые слова набора: ${nw}">изучить: ${nw} ▸</span>`:''}${rev?`<span class="due quick" data-act="quick" data-kind="rev" data-set="${esc(name)}" role="button" aria-label="Повторить слова набора: ${rev}">повторить: ${rev} ▸</span>`:''}</span>`:''}</button>`}
 /* quick start from the yellow counters: only new words, or only words due for review */
 function quickStart(kind,set){
  set=set||'*';
@@ -470,7 +472,7 @@ function renderList(){
  const q=fq.toLowerCase(),listMode=!!q||view==='list';
  $('#vSets').hidden=listMode;$('#vList').hidden=!listMode;
  if(!listMode){
-  $('#setsHint').hidden=!!all.length;
+  $('#setsHint').hidden=!!all.length||!!cfg.url;
   const nw=all.filter(isNew).length,rev=all.filter(isRev).length;
   $('#catSay').textContent=!all.length?'Мяу! Давай начнём: впиши первое слово сверху или добавь готовый набор.'
    :rev&&nw?`Мяу! ${rev} ${plural(rev,'слово ждёт','слова ждут','слов ждут')} повторения и ${nw} — изучения.`
@@ -588,7 +590,7 @@ function renderDraft(){
 }
 async function lookup(q){
  draft={w:q,ipa:'',pos:'',opts:[],ex:'',exRu:'',forms:'',set:(view==='list'&&fset!=='*'&&!fq)?fset:lastSet,loading:true};renderDraft();
- if(!cfg.url){draft.loading=false;draft.note='Чтобы перевод подтягивался сам, подключи таблицу — жёлтая кнопка вверху. Пока впиши перевод вручную.';renderDraft();return}
+ if(!cfg.url){draft.loading=false;draft.note='Чтобы перевод подтягивался сам, подключи таблицу — кнопка ⚙ вверху. Пока впиши перевод вручную.';renderDraft();return}
  try{
   const r=await api('lookup',{q});
   if(!draft)return;
@@ -804,6 +806,7 @@ document.addEventListener('click',e=>{
  if(a==='dcancel'){draft=null;renderDraft();return}
  if(a==='close'){closeSheet();return}
  if(a==='settings'){openSettings();return}
+ if(a==='syncnow'){if(!cfg.url||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
  if(a==='cfgsave'){saveSettings(t);return}
  if(a==='pushon'){pushOn(t);return}
  if(a==='pushoff'){pushOff(t);return}
