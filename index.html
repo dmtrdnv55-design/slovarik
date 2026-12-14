@@ -121,6 +121,7 @@ textarea{min-height:120px}
 .back{flex:none;padding:0 14px}
 .sortrow{display:flex;align-items:center;gap:10px;margin:-2px 0 12px}.sortrow span{font-size:14px;color:var(--mute);flex:none}.sortrow select{flex:1;min-height:44px;appearance:none;-webkit-appearance:none;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6184' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center/18px;padding-right:40px}
 #moreBtn{width:100%;margin-top:10px}
+.fillrow{display:flex;align-items:center;gap:10px;margin:-2px 0 12px;font-size:14px;color:var(--mute)}.fillrow span{flex:1}.fillrow button{flex:none;min-height:40px}
 .hint{color:var(--mute);margin:4px 0 14px}
 .plist{list-style:none;padding:0;margin:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .plist li+li{border-top:1px solid var(--line)}
@@ -142,6 +143,7 @@ textarea{min-height:120px}
    <option value="az">По алфавиту A→Z</option><option value="za">По алфавиту Z→A</option>
    <option value="weak">Сначала хуже знаю</option><option value="strong">Сначала лучше знаю</option>
    <option value="due">Скоро повторять</option></select></label>
+  <div class="fillrow" id="fillRow" hidden><span id="fillTxt"></span><button class="b2" data-act="fill" id="fillBtn">Дополнить</button></div>
   <ul id="list"></ul>
   <div class="empty" id="empty" hidden></div>
   <button class="b2" id="moreBtn" data-act="more" hidden>Показать ещё</button>
@@ -185,6 +187,8 @@ h2{font-size:22px;margin:4px 0}
 .res{font-weight:700}.res.y{color:var(--ok)}.res.n{color:var(--bad)}
 .ansf{display:flex;gap:8px;width:100%;margin-top:10px}
 .ansf input{font-size:20px;text-align:center}
+.gap{font-family:Inter,system-ui,sans-serif;font-size:22px;font-weight:600;line-height:1.4;max-width:32ch}
+.gap u{text-decoration:none;display:inline-block;min-width:3.5em;border-bottom:3px solid var(--acc);color:var(--acc2);font-weight:800}
 .mist{list-style:none;padding:0;margin:10px 0;text-align:left;width:100%}.mist li{padding:8px 0;border-top:1px solid var(--line)}
 </style>
 <main id="pTrain" class="wrap" hidden>
@@ -292,7 +296,8 @@ const MODES=[
  {id:'cards',n:'Карточки',d:'Видишь слово, вспоминаешь перевод',i:'<rect x="4" y="5" width="13" height="16" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/>'},
  {id:'choice',n:'Выбор перевода',d:'Один верный из четырёх',i:'<path d="M4 6h16M4 12h16M4 18h10"/><path d="m17 16 2 2 3-4"/>'},
  {id:'write',n:'Написание',d:'По переводу пишешь английское слово',i:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'},
- {id:'listen',n:'Аудирование',d:'Слушаешь и пишешь, что услышал',i:'<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/>'}
+ {id:'listen',n:'Аудирование',d:'Слушаешь и пишешь, что услышал',i:'<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/>'},
+ {id:'gap',n:'Вставь слово',d:'Пропуск в примере — впиши нужное слово',i:'<path d="M3 17h4M17 17h4"/><path d="M9 17h6" stroke-dasharray="2 2"/><path d="M5 7h14M5 11h9"/>'}
 ];
 const canSpeak='speechSynthesis' in window;
 
@@ -436,6 +441,46 @@ function renderList(){
  const more=$('#moreBtn'),left=arr.length-limit;more.hidden=left<=0;if(left>0)more.textContent=`Показать ещё ${Math.min(50,left)} из ${left}`;
  const empty=$('#empty');empty.hidden=!!arr.length;
  empty.innerHTML=q?'<b>Ничего не нашлось</b>Попробуй другой запрос.':`<b>В наборе пока нет слов</b>Впиши слово сверху — оно попадёт в «${esc(fset)}».`;
+ fillIds=arr.filter(needsFill).map(w=>w.id);
+ const fr=$('#fillRow'),fn=fillIds.length;
+ fr.hidden=!cfg.url||(!fn&&!filling);
+ $('#fillTxt').textContent=filling?`Дополняю карточки: ${filling.done} из ${filling.total}…`:`Без транскрипции или примера: ${fn} ${plural(fn,'слово','слова','слов')}`;
+ $('#fillBtn').textContent=filling?'Стоп':'Дополнить';
+}
+
+/* auto-fill: transcription, part of speech and example from the dictionary */
+let filling=null,fillIds=[];
+const TRIED=LS+'.tried';let tried=new Set(load(TRIED,[]));
+const needsFill=w=>!tried.has(w.id)&&(!w.ipa||!String(w.ex||'').trim());
+async function fillCards(ids){
+ if(!ids.length||filling)return;
+ filling={total:ids.length,done:0,got:0,stop:false,err:''};renderList();
+ let k=0;
+ const work=async()=>{
+  while(!filling.stop&&k<ids.length){
+   const id=ids[k++];
+   if(words[id])try{
+    const r=await api('lookup',{q:words[id].w});
+    const w=words[id];
+    if(w){const c={...w};let ch=false;
+     if(!c.ipa&&r.ipa){c.ipa=String(r.ipa);ch=true}
+     if(!c.pos&&r.pos){c.pos=String(r.pos);ch=true}
+     if(!String(c.ex||'').trim()&&r.example){c.ex=String(r.example);c.exRu=String(r.example_ru||'');ch=true}
+     if(ch){words[id]=c;queue({a:'put',w:c});filling.got++}}
+    tried.add(id);
+   }catch(e){
+    const code=e&&e.code;
+    if(code==='auth'||code==='nokey'||code==='net'||!code){filling.stop=true;filling.err=code||'net';break}
+    tried.add(id);
+   }
+   filling.done++;
+   if(filling.done%3===0){persist();store(TRIED,[...tried]);renderList()}
+  }
+ };
+ await Promise.all([work(),work(),work()]);
+ persist();store(TRIED,[...tried]);
+ const f=filling;filling=null;renderAll();
+ toast(f.err==='auth'?'Неверный код доступа — проверь подключение':f.err==='nokey'?'Ключ Яндекс.Словаря не подошёл':f.err?'Нет связи — нажми «Дополнить» позже, продолжу с того же места':`Дополнено карточек: ${f.got}${f.stop?' — остановлено':''}`);
 }
 function openSet(name){fset=name;view='list';limit=50;fq='';$('#search').value='';renderList();$('#pWords').scrollIntoView({block:'start'})}
 function openNewSet(){
@@ -593,12 +638,36 @@ async function pushOff(btn){
 function setBadge(n){try{if(navigator.setAppBadge&&'Notification' in window&&Notification.permission==='granted')(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}catch(e){}}
 
 /* training */
-function poolFor(set){return Object.values(words).filter(w=>set==='*'||setOf(w)===set)}
+function poolFor(set){const a=Object.values(words).filter(w=>set==='*'||setOf(w)===set);return tmode==='gap'?a.filter(hasGap):a}
+/* "fill the gap": find the word (or one of its forms) inside its example sentences */
+function gapVariants(c){
+ const v=new Set([c]);if(!/^[a-z]+$/.test(c))return [...v];
+ const l=c.slice(-1),add=a=>a.forEach(x=>v.add(x));
+ if(c.length<=3)add([c+'s',c+'es',c+'ing',c+l+'ing']);
+ else{add([c+'s',c+'es',c+'ed',c+'d',c+'ing',c+'er',c+'est',c+'ly',c+l+'ed',c+l+'ing',c+l+'er']);
+  if(l==='e')v.add(c.slice(0,-1)+'ing');
+  if(l==='y'){const b=c.slice(0,-1);add([b+'ies',b+'ied',b+'ier',b+'iest',b+'ily'])}}
+ return [...v];
+}
+function gapsOf(w){
+ const lc=s=>String(s||'').toLowerCase().replace(/[’`]/g,"'");
+ const base=lc(w.w).replace(/\([^)]*\)|\[[^\]]*\]/g,' ').split(/\s*[\/;,]\s*/).map(s=>s.replace(/\s+/g,' ').trim().replace(/^to /,'')).filter(Boolean);
+ const forms=lc(w.forms).split(/[\/;,\s]+/).filter(s=>/^[a-z']+$/.test(s));
+ const cands=new Set();
+ [...base,...forms].forEach(c=>{const p=c.split(' ');gapVariants(p[0]).forEach(f=>cands.add([f,...p.slice(1)].join(' ')))});
+ if(!cands.size)return [];
+ const rx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+');
+ let re;try{re=new RegExp("(^|[^A-Za-z'\u2019-])("+[...cands].sort((a,b)=>b.length-a.length).map(rx).join('|')+")(?![A-Za-z])",'i')}catch(e){return []}
+ return exPairs(w).map(([en,ru])=>{const m=en&&re.exec(en);if(!m)return null;const s=m.index+m[1].length;return {pre:en.slice(0,s),ans:m[2],post:en.slice(s+m[2].length),ru}}).filter(Boolean);
+}
+const hasGap=w=>gapsOf(w).length>0;
 function renderSetup(){
  if(tset!=='*'&&!setsList().some(s=>s[0]===tset))tset='*';
  const pool=poolFor(tset),due=pool.filter(isDue).length;
  const need=tmode==='choice'?4:1;
  let msg=!pool.length?'Сначала добавь слова на вкладке «Слова».':pool.length<need?'Для выбора перевода нужно хотя бы 4 слова.':due?`К повторению: ${due}. За раз — до 20 слов.`:'Всё повторено! Можно потренировать случайные слова.';
+ if(tmode==='gap'){const all=Object.values(words).filter(w=>tset==='*'||setOf(w)===tset).length;
+  msg=!all?'Сначала добавь слова на вкладке «Слова».':!pool.length?'Пока нет слов с подходящими примерами. Открой набор на вкладке «Слова» и нажми «Дополнить» — примеры подтянутся из словаря.':`Слов с примерами: ${pool.length} из ${all}. `+(due?`К повторению: ${due}. За раз — до 20 слов.`:'Всё повторено! Можно потренировать случайные слова.')+(pool.length<all?' Больше примеров — кнопка «Дополнить» в наборе.':'')}
  if(tmode==='listen'&&!canSpeak)msg='Этот браузер не умеет произносить слова.';
  const ok=pool.length>=need&&!(tmode==='listen'&&!canSpeak);
  $('#tSetup').innerHTML=`<h2>Режим</h2><div class="modes">${MODES.map(m=>`<button class="mode${m.id===tmode?' on':''}" data-act="mode" data-mode="${m.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${m.i}</svg><b>${m.n}</b><span>${m.d}</span></button>`).join('')}</div>
@@ -618,7 +687,7 @@ function grade(id,ok){
  words[id]=c;put(c);renderStats();
 }
 function answer(ok){if(sess.ans)return;sess.ans={ok};sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
-function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;sess.prev=null;sess.typo=false;sess.typed='';renderQ()}
+function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;sess.prev=null;sess.typo=false;sess.form=false;sess.gap=null;sess.typed='';renderQ()}
 function exHtml(w){return exPairs(w).map(([en,ru])=>`<p class="ex">${esc(en)}${ru?`<i>${esc(ru)}</i>`:''}</p>`).join('')}
 function renderQ(){
  const el=$('#tPlay');
@@ -642,6 +711,11 @@ function renderQ(){
  }else if(tmode==='choice'){
   if(!sess.opts){const k=ru?'w':'tr',lc=x=>String(x||'').trim().toLowerCase(),others=shuffle(Object.values(words).filter(o=>o.id!==w.id&&lc(o[k])!==lc(w[k]))).slice(0,3);sess.opts=shuffle([w,...others]).map(o=>({id:o.id,t:ru?o.w:o.tr.split(',').slice(0,2).join(',')}))}
   body=`${ru?(sess.ans?`${ruQ}<div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}`:ruQ):`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}`}<div class="opts">${sess.opts.map((o,i)=>{let c='';if(sess.ans){if(o.id===w.id)c=' right';else if(sess.pick===i)c=' wrong'}return `<button class="opt${c}" data-act="opt" data-i="${i}">${esc(o.t)}</button>`}).join('')}</div>${sess.ans?`${exHtml(w)}<div class="btns" style="width:100%"><button class="b1" data-act="next">Дальше</button></div>`:''}`;
+ }else if(tmode==='gap'){
+  if(!sess.gap){const g=gapsOf(w);if(!g.length){next();return}sess.gap=g[Math.floor(Math.random()*g.length)]}
+  const g=sess.gap,sent=f=>`<div class="gap">${esc(g.pre)}<u>${f?esc(g.ans):'&nbsp;'}</u>${esc(g.post)}</div>`,ru=g.ru?`<p class="ex">${esc(g.ru)}</p>`:'';
+  body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?(sess.typo?`Почти! Засчитано, но с опечаткой: «${esc(sess.typed)}»`:sess.form?`Засчитано! Здесь нужна форма «${esc(g.ans)}»`:'Верно!'):'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${sent(true)}${ru}<div class="big" style="font-size:26px">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}<div style="font-size:18px;font-weight:600">${esc(w.tr)}</div><div class="btns" style="width:100%">${!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-act="override" style="flex:1">Засчитать</button>`:''}<button class="b1" data-act="next">Дальше</button></div>`
+   :`${sent(false)}${ru}<div class="pos" style="margin:4px 0 0;font-size:15px">подсказка: ${esc(w.tr)}</div><form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Какое слово пропущено?" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="b1" style="flex:none">OK</button></form><button class="b2" data-act="giveup" style="min-height:36px">Не знаю</button>`;
  }else{
   const q=tmode==='write'?`<div class="big" style="font-size:28px">${esc(w.tr)}</div>${w.pos?`<div class="pos">${esc(w.pos)}</div>`:''}`:`<button class="b1" data-act="say" data-say="${esc(w.w)}" style="flex:none;padding:0 26px">Послушать ещё раз</button>`;
   body=sess.ans?`<div class="res ${sess.ans.ok?'y':'n'}">${sess.ans.ok?(sess.typo?`Почти! Засчитано, но с опечаткой: «${esc(sess.typed)}»`:'Верно!'):'Не совсем'}${!sess.ans.ok&&sess.typed?` — ты написал «${esc(sess.typed)}»`:''}</div>${reveal}<div class="btns" style="width:100%">${!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-act="override" style="flex:1">Засчитать</button>`:''}<button class="b1" data-act="next">Дальше</button></div>`
@@ -667,6 +741,7 @@ document.addEventListener('click',e=>{
  if(a==='openset'){openSet(t.dataset.set);return}
  if(a==='back'){view='sets';fset='*';newSet='';fq='';$('#search').value='';renderList();return}
  if(a==='more'){limit+=50;renderList();return}
+ if(a==='fill'){if(filling){filling.stop=true;return}fillCards(fillIds.slice());return}
  if(a==='newset'){openNewSet();return}
  if(a==='newsetok'){const n=$('#nsName').value.replace(/\s+/g,' ').trim();if(!n){$('#nsMsg').textContent='Впиши название';return}newSet=n;lastSet=n;try{localStorage.setItem(LS+'.set',n)}catch(e){}closeSheet();openSet(n);$('#q').focus();return}
  if(a==='edit'){openEdit(t.dataset.id);return}
@@ -702,7 +777,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault();
  if(e.target.id==='add'){const q=$('#q').value.trim();if(q){$('#q').blur();lookup(q)}return}
- if(e.target.id==='ansf'){const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();sess.prev={...w};const r=checkAns(v,w);sess.typo=r==='typo';answer(!!r);renderQ()}
+ if(e.target.id==='ansf'){const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();sess.prev={...w};const r=tmode==='gap'&&sess.gap?(checkAns(v,{w:sess.gap.ans})||(checkAns(v,w)==='ok'?'form':false)):checkAns(v,w);sess.typo=r==='typo';sess.form=r==='form';answer(!!r);renderQ()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 $('#sort').value=SORTS[sortBy]?sortBy:'new';
