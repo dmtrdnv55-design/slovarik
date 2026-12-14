@@ -89,7 +89,7 @@ label.l{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 
 <style>
 main.wrap{padding-top:24px;padding-bottom:40px}
-body.playing header.top,body.playing #draft{display:none!important}body.playing #pTrain{padding-top:calc(16px + env(safe-area-inset-top))}
+body.playing header.top,body.playing #draft{display:none!important}body.playing #pTrain{padding-top:max(64px,calc(env(safe-area-inset-top) + 30px))}
 #search{min-height:44px;border:0;border-radius:999px;padding:10px 16px 10px 44px;background:light-dark(#e6e8f5,#1c2146) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a80a3' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 15px center/19px}
 #search:focus{background-color:var(--card);outline:2px solid var(--acc);outline-offset:0}
 .filters{display:grid;gap:10px;margin-bottom:20px}
