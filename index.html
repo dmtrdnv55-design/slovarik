@@ -52,7 +52,7 @@ h1{font-size:clamp(26px,7.2vw,46px);line-height:1.05;margin:0;font-weight:800;le
 <header class="top">
  <div class="wrap">
   <div class="row"><div class="brand"><img class="mascot" src="cat-head.png" alt="" width="52" height="52"><h1>MEOWCABULARY</h1></div><button id="sync" class="icon" data-act="settings">…</button></div>
-  <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div><b id="sDue">0</b><span>повторить</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
+  <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div class="hot"><b id="sNew">0</b><span>изучить</span></div><div class="hot"><b id="sDue">0</b><span>повторить</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
   <nav class="tabs"><button data-act="tab" data-tab="words" class="on">Слова</button><button data-act="tab" data-tab="train">Тренировка</button></nav>
   <form id="add" autocomplete="off"><input id="q" placeholder="Новое слово" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"><button>Перевести</button></form>
  </div>
@@ -115,6 +115,7 @@ textarea{min-height:120px}
 .setc b{font-size:18px;line-height:1.2}.setc span{font-size:13px;color:var(--mute)}
 .setc.all{background:var(--acc);border-color:var(--acc);color:#fff}.setc.all span{color:rgba(255,255,255,.85)}.setc.all .pbar{background:rgba(255,255,255,.25)}.setc.all .pbar i{background:var(--hi)}
 .pbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;display:flex}.pbar i{display:block;flex:none;height:100%;background:var(--acc)}.pbar i.p{background:color-mix(in srgb,var(--acc) 40%,transparent)}
+.dues{display:flex;flex-wrap:wrap;gap:4px}
 .due{justify-self:start;font-size:12px;font-weight:700;background:var(--hi);color:#121530;border-radius:99px;padding:2px 8px}
 .setc.new{border-style:dashed;border-width:1.5px;place-content:center;text-align:center;color:var(--acc2);font-weight:700;min-height:96px}
 .lhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.lhead div{flex:1}.lhead b{display:block;font-size:20px;line-height:1.2}.lhead span{font-size:13px;color:var(--mute)}
@@ -218,14 +219,15 @@ input,textarea,select{padding:12px 14px}
 .setc.all,.chip.on,.b1,.tabs button,.mode.on,#toast,.stats>div,.mascot{background:linear-gradient(180deg,#5a7bff 0 6px,#3554ff 6px calc(100% - 14px),#2f4bf0 calc(100% - 14px) calc(100% - 8px),#2338b8 calc(100% - 8px));border:0;box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #8da0ff;color:#fff;text-shadow:2px 2px 0 #13207f}
 .mode.on span{color:#e3e7fb!important}.mode.on svg{color:#ffd23f}
 /* yellow */
-#add button,.stats>div:nth-child(2),.due,#sync.warn{background:linear-gradient(180deg,#fff3b0 0 25%,#ffe066 25% 55%,#ffd23f 55% 80%,#e0a72a 80%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #fff3b0;color:#14141f;text-shadow:none}
+#add button,.stats>div.hot,.due,#sync.warn{background:linear-gradient(180deg,#fff3b0 0 25%,#ffe066 25% 55%,#ffd23f 55% 80%,#e0a72a 80%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #fff3b0;color:#14141f;text-shadow:none}
 .b3{color:#c4303a}
 /* header */
 .top{background:#2338b8 url(tile_hdr.png) repeat;box-shadow:inset 0 -2px 0 #8da0ff,inset 0 -4px 0 #14141f;padding-bottom:22px}
 h1{font:32px/1 Pixellari,monospace;letter-spacing:-1px;text-shadow:2px 2px 0 #0b1a6b;white-space:nowrap}
 .mascot{width:60px;height:60px;padding:4px;box-sizing:border-box}
 #sync.icon{width:44px;height:44px;min-height:44px;color:#14141f}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
+@media(max-width:420px){.stats>div{padding:8px 7px 6px}.stats b{font-size:26px!important}.stats span{font-size:13px!important}}
 .stats>div{padding:10px 10px 8px}.stats b{font:32px/1 Pixellari,monospace;font-weight:400}.stats span{font-size:16px;opacity:1}
 .tabs{background:none;padding:0;gap:12px;display:grid;grid-template-columns:1fr 1fr}
 .tabs button{min-height:44px;font-weight:400}
@@ -281,7 +283,7 @@ summary::before{transition:transform .12s steps(2)}
 .note,label.l,.links a,.lhead span,.sortrow span,.preset span,.plist span,.qhead,.more,.chip,.tag{font-size:16px!important}
 .setc .due{color:#14141f!important;text-shadow:none}
 .dhead input.big{background:none!important;box-shadow:none!important;clip-path:none;padding:4px 0;font-size:24px}
-.stats>div:nth-child(2) b,.stats>div:nth-child(2) span{text-shadow:none}
+.stats>div.hot b,.stats>div.hot span{text-shadow:none}
 </style>
 <div class="sheet" id="sheet" hidden><div class="card" id="sheetBody"></div></div>
 <div id="toast" hidden></div>
@@ -311,6 +313,8 @@ const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>ymd(new Date());
 const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const isDue=w=>!w.due||w.due<=today();
+const isNew=w=>(w.lv||0)===0;                 // «изучить»: новые и скатившиеся к нулю
+const isRev=w=>(w.lv||0)>=1&&isDue(w);        // «повторить»: уже начатые, подошёл срок
 const setOf=w=>w.set||'Общий';
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -402,7 +406,7 @@ async function pull(){
 }
 
 /* header + list */
-function renderStats(){const a=Object.values(words),dn=a.filter(isDue).length;setBadge(dn);$('#sTotal').textContent=a.length;$('#sDue').textContent=dn;$('#sDone').textContent=a.filter(w=>(w.lv||0)>=5).length}
+function renderStats(){const a=Object.values(words),dn=a.filter(isDue).length;setBadge(dn);$('#sTotal').textContent=a.length;$('#sNew').textContent=a.filter(isNew).length;$('#sDue').textContent=a.filter(isRev).length;$('#sDone').textContent=a.filter(w=>(w.lv||0)>=5).length}
 function setsList(){const m={};Object.values(words).forEach(w=>{const s=setOf(w);m[s]=(m[s]||0)+1});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'ru'))}
 function chipsHtml(cur,act){const s=setsList();return `<button class="chip${cur==='*'?' on':''}" data-act="${act}" data-set="*">Все · ${Object.keys(words).length}</button>`+s.map(([n,c])=>`<button class="chip${cur===n?' on':''}" data-act="${act}" data-set="${esc(n)}">${esc(n)} · ${c}</button>`).join('')}
 function lvBars(l){l=l||0;let h='';for(let i=1;i<=6;i++)h+=`<i class="${i<=l?'f':''}"></i>`;return `<span class="lv" aria-label="Знание ${l} из 6">${h}</span>`}
@@ -419,8 +423,10 @@ const SORTS={
  strong:(a,b)=>(b.lv||0)-(a.lv||0)||coll.compare(a.w||'',b.w||''),
  due:(a,b)=>String(a.due||'').localeCompare(String(b.due||''))||(a.lv||0)-(b.lv||0)};
 function wordRow(w){return `<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}${w.forms?` · ${esc(w.forms)}`:''}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`}
-function setCard(name,arr,cls){const n=arr.length,done=arr.filter(w=>(w.lv||0)>=5).length,learn=arr.filter(w=>(w.lv||0)>=1&&(w.lv||0)<5).length,due=arr.filter(isDue).length,pc=x=>n?x/n*100:0;
- return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} ${plural(n,'слово','слова','слов')} · изучаю ${learn} · выучено ${done}</span><span class="pbar" aria-label="Выучено ${done}, изучаю ${learn} из ${n}"><i style="width:${pc(done)}%"></i><i class="p" style="width:${pc(learn)}%"></i></span>${due?`<span class="due">повторить: ${due}</span>`:''}</button>`}
+function setCard(name,arr,cls){const n=arr.length,done=arr.filter(w=>(w.lv||0)>=5).length,learn=arr.filter(w=>(w.lv||0)>=1&&(w.lv||0)<5).length,nw=arr.filter(isNew).length,rev=arr.filter(isRev).length,pc=x=>n?x/n*100:0;
+ return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} ${plural(n,'слово','слова','слов')} · изучаю ${learn} · выучено ${done}</span><span class="pbar" aria-label="Выучено ${done}, изучаю ${learn} из ${n}"><i style="width:${pc(done)}%"></i><i class="p" style="width:${pc(learn)}%"></i></span>${nw||rev?`<span class="dues">${nw?`<span class="due">изучить: ${nw}</span>`:''}${rev?`<span class="due">повторить: ${rev}</span>`:''}</span>`:''}</button>`}
+function dueMsg(pool){const nw=pool.filter(isNew).length,rev=pool.filter(isRev).length;
+ return nw||rev?[nw?`Изучить: ${nw}`:'',rev?`${nw?'повторить':'Повторить'}: ${rev}`:''].filter(Boolean).join(', ')+'. За раз — до 20 слов.':'Всё повторено! Можно потренировать случайные слова.'}
 function renderList(){
  const all=Object.values(words),sets=setsList();
  $('#setlist').innerHTML=sets.map(s=>`<option value="${esc(s[0])}">`).join('');
@@ -429,8 +435,12 @@ function renderList(){
  $('#vSets').hidden=listMode;$('#vList').hidden=!listMode;
  if(!listMode){
   $('#setsHint').hidden=!!all.length;
-  const dueN=all.filter(isDue).length;
-  $('#catSay').textContent=!all.length?'Мяу! Давай начнём: впиши первое слово сверху или добавь готовый набор.':dueN?`Мяу! ${dueN} ${plural(dueN,'слово ждёт','слова ждут','слов ждут')} повторения.`:'Мур! На сегодня всё повторено. Можно добавить новые слова.';
+  const nw=all.filter(isNew).length,rev=all.filter(isRev).length;
+  $('#catSay').textContent=!all.length?'Мяу! Давай начнём: впиши первое слово сверху или добавь готовый набор.'
+   :rev&&nw?`Мяу! ${rev} ${plural(rev,'слово ждёт','слова ждут','слов ждут')} повторения и ${nw} — изучения.`
+   :rev?`Мяу! ${rev} ${plural(rev,'слово ждёт','слова ждут','слов ждут')} повторения.`
+   :nw?`Мур! Повторять сегодня нечего. ${nw} ${plural(nw,'новое слово ждёт','новых слова ждут','новых слов ждут')} изучения.`
+   :'Мур! На сегодня всё повторено. Можно добавить новые слова.';
   $('#setgrid').innerHTML=(all.length?setCard('*',all,' all'):'')+sets.map(([n])=>setCard(n,all.filter(w=>setOf(w)===n))).join('')+`<button class="setc new" data-act="newset">+ Новый набор</button>`;
   return;
  }
@@ -666,9 +676,9 @@ function renderSetup(){
  if(tset!=='*'&&!setsList().some(s=>s[0]===tset))tset='*';
  const pool=poolFor(tset),due=pool.filter(isDue).length;
  const need=tmode==='choice'?4:1;
- let msg=!pool.length?'Сначала добавь слова на вкладке «Слова».':pool.length<need?'Для выбора перевода нужно хотя бы 4 слова.':due?`К повторению: ${due}. За раз — до 20 слов.`:'Всё повторено! Можно потренировать случайные слова.';
+ let msg=!pool.length?'Сначала добавь слова на вкладке «Слова».':pool.length<need?'Для выбора перевода нужно хотя бы 4 слова.':dueMsg(pool);
  if(tmode==='gap'){const all=Object.values(words).filter(w=>tset==='*'||setOf(w)===tset).length;
-  msg=!all?'Сначала добавь слова на вкладке «Слова».':!pool.length?'Пока нет слов с подходящими примерами. Открой набор на вкладке «Слова» и нажми «Дополнить» — примеры подтянутся из словаря.':`Слов с примерами: ${pool.length} из ${all}. `+(due?`К повторению: ${due}. За раз — до 20 слов.`:'Всё повторено! Можно потренировать случайные слова.')+(pool.length<all?' Больше примеров — кнопка «Дополнить» в наборе.':'')}
+  msg=!all?'Сначала добавь слова на вкладке «Слова».':!pool.length?'Пока нет слов с подходящими примерами. Открой набор на вкладке «Слова» и нажми «Дополнить» — примеры подтянутся из словаря.':`Слов с примерами: ${pool.length} из ${all}. `+dueMsg(pool)+(pool.length<all?' Больше примеров — кнопка «Дополнить» в наборе.':'')}
  if(tmode==='listen'&&!canSpeak)msg='Этот браузер не умеет произносить слова.';
  const ok=pool.length>=need&&!(tmode==='listen'&&!canSpeak);
  $('#tSetup').innerHTML=`<h2>Режим</h2><div class="modes">${MODES.map(m=>`<button class="mode${m.id===tmode?' on':''}" data-act="mode" data-mode="${m.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${m.i}</svg><b>${m.n}</b><span>${m.d}</span></button>`).join('')}</div>
