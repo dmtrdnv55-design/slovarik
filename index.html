@@ -114,7 +114,7 @@ textarea{min-height:120px}
 .setc{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;gap:6px;align-content:start}
 .setc b{font-size:18px;line-height:1.2}.setc span{font-size:13px;color:var(--mute)}
 .setc.all{background:var(--acc);border-color:var(--acc);color:#fff}.setc.all span{color:rgba(255,255,255,.85)}.setc.all .pbar{background:rgba(255,255,255,.25)}.setc.all .pbar i{background:var(--hi)}
-.pbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc)}
+.pbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;display:flex}.pbar i{display:block;flex:none;height:100%;background:var(--acc)}.pbar i.p{background:color-mix(in srgb,var(--acc) 40%,transparent)}
 .due{justify-self:start;font-size:12px;font-weight:700;background:var(--hi);color:#121530;border-radius:99px;padding:2px 8px}
 .setc.new{border-style:dashed;border-width:1.5px;place-content:center;text-align:center;color:var(--acc2);font-weight:700;min-height:96px}
 .lhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.lhead div{flex:1}.lhead b{display:block;font-size:20px;line-height:1.2}.lhead span{font-size:13px;color:var(--mute)}
@@ -253,6 +253,7 @@ h1{font:32px/1 Pixellari,monospace;letter-spacing:-1px;text-shadow:2px 2px 0 #0b
 .pbar{height:10px;background:#d4d9f5;box-shadow:inset 0 0 0 2px #14141f}
 .pbar i{background:linear-gradient(#8da0ff 0 2px,#3554ff 2px 6px,#2338b8 6px);margin:2px;height:6px}
 .setc.all .pbar{background:#13207f}.setc.all .pbar i{background:linear-gradient(#fff3b0 0 2px,#ffd23f 2px 6px,#e0a72a 6px)}
+.pbar i+i{margin-left:-2px}.pbar i.p{background:linear-gradient(#dfe5ff 0 2px,#a9b8ff 2px 6px,#8193f5 6px)}.setc.all .pbar i.p{background:linear-gradient(#a8b4f0 0 2px,#7d8ee6 2px 6px,#6475d4 6px)}
 .due{font-size:16px;padding:3px 8px}
 .preset{padding:12px 12px 12px 16px}.pgh{margin:10px 0 0;font-size:16px;color:#2338b8}.preset button{background:linear-gradient(180deg,#5a7bff 0 6px,#3554ff 6px 60%,#2338b8 60%);box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #8da0ff;border-radius:0;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);text-shadow:2px 2px 0 #13207f;font-weight:400}
 .preset button:disabled{background:#e3e7fb;color:#5b6184;text-shadow:none;box-shadow:inset 0 0 0 2px #9aa3d6}
@@ -418,8 +419,8 @@ const SORTS={
  strong:(a,b)=>(b.lv||0)-(a.lv||0)||coll.compare(a.w||'',b.w||''),
  due:(a,b)=>String(a.due||'').localeCompare(String(b.due||''))||(a.lv||0)-(b.lv||0)};
 function wordRow(w){return `<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}${w.forms?` · ${esc(w.forms)}`:''}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`}
-function setCard(name,arr,cls){const n=arr.length,done=arr.filter(w=>(w.lv||0)>=5).length,due=arr.filter(isDue).length;
- return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} слов · выучено ${done}</span><span class="pbar"><i style="width:${n?Math.round(done/n*100):0}%"></i></span>${due?`<span class="due">повторить: ${due}</span>`:''}</button>`}
+function setCard(name,arr,cls){const n=arr.length,done=arr.filter(w=>(w.lv||0)>=5).length,learn=arr.filter(w=>(w.lv||0)>=1&&(w.lv||0)<5).length,due=arr.filter(isDue).length,pc=x=>n?x/n*100:0;
+ return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} ${plural(n,'слово','слова','слов')} · изучаю ${learn} · выучено ${done}</span><span class="pbar" aria-label="Выучено ${done}, изучаю ${learn} из ${n}"><i style="width:${pc(done)}%"></i><i class="p" style="width:${pc(learn)}%"></i></span>${due?`<span class="due">повторить: ${due}</span>`:''}</button>`}
 function renderList(){
  const all=Object.values(words),sets=setsList();
  $('#setlist').innerHTML=sets.map(s=>`<option value="${esc(s[0])}">`).join('');
