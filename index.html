@@ -52,7 +52,7 @@ h1{font-size:clamp(26px,7.2vw,46px);line-height:1.05;margin:0;font-weight:800;le
 <header class="top">
  <div class="wrap">
   <div class="row"><div class="brand"><img class="mascot" src="cat-head.png" alt="" width="52" height="52"><h1>MEOWCABULARY</h1></div><button id="sync" class="icon" data-act="settings">…</button></div>
-  <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div class="hot"><b id="sNew">0</b><span>изучить</span></div><div class="hot"><b id="sDue">0</b><span>повторить</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
+  <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div class="hot quick" id="qNew" data-act="quick" data-kind="new" role="button" tabindex="0"><b id="sNew">0</b><span>изучить</span></div><div class="hot quick" id="qRev" data-act="quick" data-kind="rev" role="button" tabindex="0"><b id="sDue">0</b><span>повторить</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
   <nav class="tabs"><button data-act="tab" data-tab="words" class="on">Слова</button><button data-act="tab" data-tab="train">Тренировка</button></nav>
   <form id="add" autocomplete="off"><input id="q" placeholder="Новое слово" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"><button>Перевести</button></form>
  </div>
@@ -116,6 +116,7 @@ textarea{min-height:120px}
 .setc.all{background:var(--acc);border-color:var(--acc);color:#fff}.setc.all span{color:rgba(255,255,255,.85)}.setc.all .pbar{background:rgba(255,255,255,.25)}.setc.all .pbar i{background:var(--hi)}
 .pbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;display:flex}.pbar i{display:block;flex:none;height:100%;background:var(--acc)}.pbar i.p{background:color-mix(in srgb,var(--acc) 40%,transparent)}
 .dues{display:flex;flex-wrap:wrap;gap:4px}
+.quick{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}.quick:active:not(.off){transform:translateY(2px)}.quick.off{cursor:default}.stats .quick:not(.off) span::after{content:" ▸"}.dues .quick{min-height:28px;display:inline-flex;align-items:center}
 .due{justify-self:start;font-size:12px;font-weight:700;background:var(--hi);color:#121530;border-radius:99px;padding:2px 8px}
 .setc.new{border-style:dashed;border-width:1.5px;place-content:center;text-align:center;color:var(--acc2);font-weight:700;min-height:96px}
 .lhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.lhead div{flex:1}.lhead b{display:block;font-size:20px;line-height:1.2}.lhead span{font-size:13px;color:var(--mute)}
@@ -406,7 +407,8 @@ async function pull(){
 }
 
 /* header + list */
-function renderStats(){const a=Object.values(words),dn=a.filter(isDue).length;setBadge(dn);$('#sTotal').textContent=a.length;$('#sNew').textContent=a.filter(isNew).length;$('#sDue').textContent=a.filter(isRev).length;$('#sDone').textContent=a.filter(w=>(w.lv||0)>=5).length}
+function renderStats(){const a=Object.values(words),dn=a.filter(isDue).length;setBadge(dn);$('#sTotal').textContent=a.length;const nw=a.filter(isNew).length,rev=a.filter(isRev).length;$('#sNew').textContent=nw;$('#sDue').textContent=rev;
+ [['#qNew',nw,'Изучить новые слова: '],['#qRev',rev,'Повторить слова: ']].forEach(([s,n,t])=>{const el=$(s);el.classList.toggle('off',!n);el.setAttribute('aria-disabled',String(!n));el.tabIndex=n?0:-1;el.setAttribute('aria-label',t+n)});$('#sDone').textContent=a.filter(w=>(w.lv||0)>=5).length}
 function setsList(){const m={};Object.values(words).forEach(w=>{const s=setOf(w);m[s]=(m[s]||0)+1});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'ru'))}
 function chipsHtml(cur,act){const s=setsList();return `<button class="chip${cur==='*'?' on':''}" data-act="${act}" data-set="*">Все · ${Object.keys(words).length}</button>`+s.map(([n,c])=>`<button class="chip${cur===n?' on':''}" data-act="${act}" data-set="${esc(n)}">${esc(n)} · ${c}</button>`).join('')}
 function lvBars(l){l=l||0;let h='';for(let i=1;i<=6;i++)h+=`<i class="${i<=l?'f':''}"></i>`;return `<span class="lv" aria-label="Знание ${l} из 6">${h}</span>`}
@@ -424,7 +426,20 @@ const SORTS={
  due:(a,b)=>String(a.due||'').localeCompare(String(b.due||''))||(a.lv||0)-(b.lv||0)};
 function wordRow(w){return `<li data-act="edit" data-id="${esc(w.id)}"><div class="wt"><b>${esc(w.w)}</b>${w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<div class="tr">${esc(w.tr)}${w.forms?` · ${esc(w.forms)}`:''}</div></div>${lvBars(w.lv)}${canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:''}</li>`}
 function setCard(name,arr,cls){const n=arr.length,done=arr.filter(w=>(w.lv||0)>=5).length,learn=arr.filter(w=>(w.lv||0)>=1&&(w.lv||0)<5).length,nw=arr.filter(isNew).length,rev=arr.filter(isRev).length,pc=x=>n?x/n*100:0;
- return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} ${plural(n,'слово','слова','слов')} · изучаю ${learn} · выучено ${done}</span><span class="pbar" aria-label="Выучено ${done}, изучаю ${learn} из ${n}"><i style="width:${pc(done)}%"></i><i class="p" style="width:${pc(learn)}%"></i></span>${nw||rev?`<span class="dues">${nw?`<span class="due">изучить: ${nw}</span>`:''}${rev?`<span class="due">повторить: ${rev}</span>`:''}</span>`:''}</button>`}
+ return `<button class="setc${cls||''}" data-act="openset" data-set="${esc(name)}"><b>${esc(name==='*'?'Все слова':name)}</b><span>${n} ${plural(n,'слово','слова','слов')} · изучаю ${learn} · выучено ${done}</span><span class="pbar" aria-label="Выучено ${done}, изучаю ${learn} из ${n}"><i style="width:${pc(done)}%"></i><i class="p" style="width:${pc(learn)}%"></i></span>${nw||rev?`<span class="dues">${nw?`<span class="due quick" data-act="quick" data-kind="new" data-set="${esc(name)}" role="button" aria-label="Изучить новые слова набора: ${nw}">изучить: ${nw} ▸</span>`:''}${rev?`<span class="due quick" data-act="quick" data-kind="rev" data-set="${esc(name)}" role="button" aria-label="Повторить слова набора: ${rev}">повторить: ${rev} ▸</span>`:''}</span>`:''}</button>`}
+/* quick start from the yellow counters: only new words, or only words due for review */
+function quickStart(kind,set){
+ set=set||'*';
+ let pool=Object.values(words).filter(w=>(set==='*'||setOf(w)===set)&&(kind==='new'?isNew(w):isRev(w)));
+ if(!pool.length)return;
+ if(tmode==='listen'&&!canSpeak)tmode='cards';
+ if(tmode==='choice'&&Object.keys(words).length<4)tmode='cards';
+ if(tmode==='gap'){const g=pool.filter(hasGap);if(g.length)pool=g;else{tmode='cards';toast('У этих слов нет примеров — тренировка в режиме «Карточки»')}}
+ pool=kind==='new'?pool.sort((a,b)=>(a.added||0)-(b.added||0)):pool.sort((a,b)=>(a.lv||0)-(b.lv||0)||String(a.due).localeCompare(String(b.due)));
+ tset=set;$('[data-tab=train]').click();
+ start(shuffle(pool.slice(0,20)).map(w=>w.id));
+ window.scrollTo(0,0);
+}
 function dueMsg(pool){const nw=pool.filter(isNew).length,rev=pool.filter(isRev).length;
  return nw||rev?[nw?`Изучить: ${nw}`:'',rev?`${nw?'повторить':'Повторить'}: ${rev}`:''].filter(Boolean).join(', ')+'. За раз — до 20 слов.':'Всё повторено! Можно потренировать случайные слова.'}
 function renderList(){
@@ -752,6 +767,7 @@ document.addEventListener('click',e=>{
  if(a==='openset'){openSet(t.dataset.set);return}
  if(a==='back'){view='sets';fset='*';newSet='';fq='';$('#search').value='';renderList();return}
  if(a==='more'){limit+=50;renderList();return}
+ if(a==='quick'){e.stopPropagation();if(!t.classList.contains('off'))quickStart(t.dataset.kind,t.dataset.set);return}
  if(a==='fill'){if(filling){filling.stop=true;return}fillCards(fillIds.slice());return}
  if(a==='newset'){openNewSet();return}
  if(a==='newsetok'){const n=$('#nsName').value.replace(/\s+/g,' ').trim();if(!n){$('#nsMsg').textContent='Впиши название';return}newSet=n;lastSet=n;try{localStorage.setItem(LS+'.set',n)}catch(e){}closeSheet();openSet(n);$('#q').focus();return}
@@ -790,7 +806,8 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='add'){const q=$('#q').value.trim();if(q){$('#q').blur();lookup(q)}return}
  if(e.target.id==='ansf'){const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();sess.prev={...w};const r=tmode==='gap'&&sess.gap?(checkAns(v,{w:sess.gap.ans})||(checkAns(v,w)==='ok'?'form':false)):checkAns(v,w);sess.typo=r==='typo';sess.form=r==='form';answer(!!r);renderQ()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();
+ if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('quick')){e.preventDefault();e.target.click()}});
 $('#sort').value=SORTS[sortBy]?sortBy:'new';
 $('#sort').addEventListener('change',e=>{sortBy=e.target.value;try{localStorage.setItem(LS+'.sort',sortBy)}catch(x){}limit=50;renderList()});
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('pc'))countPicked()});
