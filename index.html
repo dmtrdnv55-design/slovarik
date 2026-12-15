@@ -54,7 +54,7 @@ h1{font-size:clamp(26px,7.2vw,46px);line-height:1.05;margin:0;font-weight:800;le
  <div class="wrap">
   <div class="row"><div class="brand"><img class="mascot" src="cat-head.png" alt="" width="52" height="52"><h1>MEOWCABULARY</h1></div><div class="hbtns"><button id="sync" class="icon" data-act="syncnow">…</button><button id="gear" class="icon" data-act="settings" aria-label="Настройки и напоминания" title="Настройки и напоминания"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div>
   <div class="stats"><div><b id="sTotal">0</b><span>слов</span></div><div class="hot quick" id="qNew" data-act="quick" data-kind="new" role="button" tabindex="0"><b id="sNew">0</b><span>изучить</span></div><div class="hot quick" id="qRev" data-act="quick" data-kind="rev" role="button" tabindex="0"><b id="sDue">0</b><span>повторить</span></div><div><b id="sDone">0</b><span>выучено</span></div></div>
-  <nav class="tabs"><button data-act="tab" data-tab="words" class="on">Слова</button><button data-act="tab" data-tab="train">Тренировка</button></nav>
+  <nav class="tabs"><button data-act="tab" data-tab="words" class="on">Слова</button><button data-act="tab" data-tab="train">Тренировка</button><button data-act="tab" data-tab="stats">Статистика</button></nav>
   <form id="add" autocomplete="off"><input id="q" placeholder="Новое слово" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"><button>Перевести</button></form>
  </div>
 </header>
@@ -197,6 +197,7 @@ h2{font-size:22px;margin:4px 0}
 .gap u{text-decoration:none;display:inline-block;min-width:3.5em;border-bottom:3px solid var(--acc);color:var(--acc2);font-weight:800}
 .mist{list-style:none;padding:0;margin:10px 0;text-align:left;width:100%}.mist li{padding:8px 0;border-top:1px solid var(--line)}
 </style>
+<main id="pStats" class="wrap" hidden></main>
 <main id="pTrain" class="wrap" hidden>
  <div id="tSetup"></div>
  <div id="tPlay" hidden></div>
@@ -234,7 +235,7 @@ h1{font:32px/1 Pixellari,monospace;letter-spacing:-1px;text-shadow:2px 2px 0 #0b
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
 @media(max-width:420px){.stats>div{padding:8px 7px 6px}.stats b{font-size:26px!important}.stats span{font-size:13px!important}}
 .stats>div{padding:10px 10px 8px}.stats b{font:32px/1 Pixellari,monospace;font-weight:400}.stats span{font-size:16px;opacity:1}
-.tabs{background:none;padding:0;gap:12px;display:grid;grid-template-columns:1fr 1fr}
+.tabs{background:none;padding:0;gap:12px;display:grid;grid-template-columns:1fr 1.25fr 1.25fr}
 .tabs button{min-height:44px;font-weight:400}
 .tabs button.on{color:#2338b8;text-shadow:none}
 .tabs button.on::before,summary::before{content:"";display:inline-block;width:8px;height:14px;margin-right:8px;vertical-align:-2px;background:#ffd23f;clip-path:polygon(0 0,2px 0,2px 2px,4px 2px,4px 4px,6px 4px,6px 6px,8px 6px,8px 8px,6px 8px,6px 10px,4px 10px,4px 12px,2px 12px,2px 14px,0 14px)}
@@ -287,6 +288,15 @@ body.playing #tPlay .stage.m-cards,body.playing #tPlay .stage.m-choice{min-heigh
 #tPlay .stage.m-choice .opts{margin-top:auto}
 #tPlay .stage.m-cards>:first-child,#tPlay .stage.m-choice>:first-child{margin-top:auto}
 #tPlay .stage.m-cards>.btns:last-child,#tPlay .stage.m-choice>.btns:last-child{margin-top:auto}
+#pStats:not([hidden]){display:grid;gap:14px}
+.st h2{font-size:18px;margin:0 0 2px}.st .note{margin:0 0 12px}.st .note:last-child{margin:12px 0 0}
+.lvrows,.strows{display:grid;gap:10px}
+.lvr{display:grid;grid-template-columns:86px 1fr 36px;gap:10px;align-items:center;font-size:14px}.lvr span{color:var(--mute)}.lvr b{text-align:right;font-variant-numeric:tabular-nums}
+.fc{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:140px}
+.fcc{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;font-size:13px}
+.fcc i{display:block;width:100%;max-width:34px;background:var(--acc);box-shadow:inset 0 0 0 2px #14141f}.fcc.now i{background:var(--hi)}.fcc span{color:var(--mute)}.fcc.now span{color:var(--ink);font-weight:700}
+.adds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.adds b{display:block;font-size:28px;line-height:1.1}.adds span{font-size:13px;color:var(--mute)}
+.str{display:grid;gap:6px}.strt{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.strt span,.strs{font-size:13px;color:var(--mute)}.strt span{flex:none}
 #tSetup .scroll{flex-wrap:wrap;overflow:visible}
 #tSetup .btns{position:sticky;bottom:0;z-index:2;margin:10px -16px 0;padding:14px 16px max(16px,calc(10px + env(safe-area-inset-bottom)));background:linear-gradient(rgba(238,240,255,0),#eef0ff 22px)}
 #tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
@@ -441,6 +451,25 @@ async function pull(){
 /* header + list */
 function renderStats(){const a=Object.values(words),dn=a.filter(isDue).length;setBadge(dn);$('#sTotal').textContent=a.length;const nw=a.filter(isNew).length,rev=a.filter(isRev).length;$('#sNew').textContent=nw;$('#sDue').textContent=rev;
  [['#qNew',nw,'Изучить новые слова: '],['#qRev',rev,'Повторить слова: ']].forEach(([s,n,t])=>{const el=$(s);el.classList.toggle('off',!n);el.setAttribute('aria-disabled',String(!n));el.tabIndex=n?0:-1;el.setAttribute('aria-label',t+n)});$('#sDone').textContent=a.filter(w=>(w.lv||0)>=5).length}
+/* ---------- статистика ---------- */
+const WD=['вс','пн','вт','ср','чт','пт','сб'];
+function renderStatsTab(){const el=$('#pStats'),a=Object.values(words),n=a.length;
+ if(!n){el.innerHTML='<div class="empty"><b>Пока пусто</b>Добавь слова — здесь появится статистика.</div>';return}
+ const L=[0,0,0,0,0,0,0];a.forEach(w=>L[Math.min(6,Math.max(0,w.lv||0))]++);
+ const learn=L[1]+L[2]+L[3]+L[4],done=L[5]+L[6],mx=Math.max(...L,1),pc=x=>Math.round(x/n*100);
+ let h=`<section class="card st"><h2>Уровни знания</h2><p class="note">Новые ${L[0]} · в процессе ${learn} · выучено ${done} (${pc(done)}%)</p><div class="lvrows">`+
+  L.map((c,i)=>{const nm=i?'Уровень '+i:'Новые';return `<div class="lvr" title="${nm}: ${c}"><span>${nm}</span><div class="pbar">${c?`<i style="width:${c/mx*100}%"></i>`:''}</div><b>${c}</b></div>`}).join('')+
+  '</div><p class="note">Уровни 5–6 — выучено. Ошибка в тренировке опускает слово на 2 уровня.</p></section>';
+ const days=[];for(let k=0;k<7;k++){const d=addDays(k),dt=new Date();dt.setDate(dt.getDate()+k);days.push({k,c:a.filter(w=>(w.lv||0)>=1&&(k?w.due===d:isDue(w))).length,lab:k===0?'сег':k===1?'завт':WD[dt.getDay()],full:k===0?'Сегодня':k===1?'Завтра':relDay(d)})}
+ const dm=Math.max(...days.map(x=>x.c),1),wk=days.reduce((t,x)=>t+x.c,0);
+ h+=`<section class="card st"><h2>Повторения на неделю</h2><p class="note">Всего ${wk} · новые слова не считаются</p><div class="fc" role="list">`+
+  days.map(x=>`<div class="fcc${x.k?'':' now'}" role="listitem" title="${x.full}: ${x.c}" aria-label="${x.full}: ${x.c}"><b>${x.c}</b><i style="height:${x.c?Math.max(4,Math.round(x.c/dm*92)):0}px"></i><span>${x.lab}</span></div>`).join('')+'</div></section>';
+ const now=Date.now(),ad=d=>a.filter(w=>w.added&&now-w.added<d*864e5).length;
+ h+=`<section class="card st"><h2>Добавлено слов</h2><div class="adds"><div><b>${ad(7)}</b><span>за 7 дней</span></div><div><b>${ad(30)}</b><span>за 30 дней</span></div><div><b>${n}</b><span>всего</span></div></div></section>`;
+ const sl=setsList();
+ if(sl.length>1)h+='<section class="card st"><h2>Наборы</h2><div class="strows">'+sl.map(([nm])=>{const arr=a.filter(w=>setOf(w)===nm),m=arr.length,dn=arr.filter(w=>(w.lv||0)>=5).length,ln=arr.filter(w=>(w.lv||0)>=1&&(w.lv||0)<5).length,q=x=>x/m*100;
+  return `<div class="str"><div class="strt"><b>${esc(nm)}</b><span>${Math.round(q(dn))}% выучено</span></div><div class="pbar" aria-label="Выучено ${dn}, в процессе ${ln} из ${m}">${dn?`<i style="width:${q(dn)}%"></i>`:''}${ln?`<i class="p" style="width:${q(ln)}%"></i>`:''}</div><span class="strs">${m} ${plural(m,'слово','слова','слов')} · в процессе ${ln} · выучено ${dn}</span></div>`}).join('')+'</div></section>';
+ el.innerHTML=h}
 function setsList(){const m={};Object.values(words).forEach(w=>{const s=setOf(w);m[s]=(m[s]||0)+1});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'ru'))}
 function chipsHtml(cur,act){const s=setsList();return `<button class="chip${cur==='*'?' on':''}" data-act="${act}" data-set="*">Все · ${Object.keys(words).length}</button>`+s.map(([n,c])=>`<button class="chip${cur===n?' on':''}" data-act="${act}" data-set="${esc(n)}">${esc(n)} · ${c}</button>`).join('')}
 function lvBars(l){l=l||0;let h='';for(let i=1;i<=6;i++)h+=`<i class="${i<=l?'f':''}"></i>`;return `<span class="lv" aria-label="Знание ${l} из 6">${h}</span>`}
@@ -548,7 +577,7 @@ function openNewSet(){
  $('#sheetBody').innerHTML=`<h2>Новый набор</h2><label class="l" for="nsName">Название</label><input id="nsName" placeholder="Например, Урок 12" maxlength="60"><p class="note" id="nsMsg">Новые слова будут попадать в этот набор, пока ты в нём.</p><div class="btns"><button class="b1" data-act="newsetok">Создать</button><button class="b2" data-act="close">Отмена</button></div>`;
  $('#sheet').hidden=false;$('#nsName').focus();
 }
-function renderAll(){renderStats();renderList();if(PRESETS)renderPresets();if(tab==='train'&&!sess)renderSetup()}
+function renderAll(){renderStats();renderList();if(PRESETS)renderPresets();if(tab==='train'&&!sess)renderSetup();if(tab==='stats')renderStatsTab()}
 
 /* ready-made sets (presets.json next to this page) */
 let PRESETS=null,presetsLoading=false;
@@ -796,7 +825,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('[data-act]');if(!t)return;
  const a=t.dataset.act;
  if(a==='say'){e.stopPropagation();say(t.dataset.say);return}
- if(a==='tab'){tab=t.dataset.tab;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));$('#pWords').hidden=tab!=='words';$('#pTrain').hidden=tab!=='train';if(tab==='train'&&!sess)renderSetup();return}
+ if(a==='tab'){tab=t.dataset.tab;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));$('#pWords').hidden=tab!=='words';$('#pTrain').hidden=tab!=='train';$('#pStats').hidden=tab!=='stats';if(tab==='stats')renderStatsTab();if(tab==='train'&&!sess)renderSetup();return}
  if(a==='exadd'){const box=document.getElementById(t.dataset.to);box.insertAdjacentHTML('beforeend',exRow('',''));box.lastElementChild.querySelector('input').focus();return}
  if(a==='exdel'){const box=t.closest('.exs');t.closest('.exrow').remove();if(!box.children.length)box.insertAdjacentHTML('beforeend',exRow('',''));return}
  if(a==='popen'){openPreset(+t.dataset.i);return}
