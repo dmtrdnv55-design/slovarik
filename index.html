@@ -139,6 +139,7 @@ textarea{min-height:120px}
 .pbtns{display:flex;gap:8px;margin:10px 0}
 </style>
 <main id="pWords" class="wrap">
+ <div class="a2hs" id="a2hs" hidden><div><b>Установи как приложение</b><p></p></div><button class="x" data-act="a2hsoff" aria-label="Скрыть подсказку">✕</button></div>
  <div class="filters">
   <input id="search" type="search" placeholder="Поиск по словарю" autocapitalize="none">
  </div>
@@ -157,7 +158,7 @@ textarea{min-height:120px}
  </section>
  <section id="vSets">
  <div class="catrow"><img src="cat.png" alt="" width="68" height="128"><div class="say" id="catSay"></div></div>
- <p class="hint" id="setsHint" hidden>Чтобы слова хранились в Google Таблице, синхронизировались между устройствами и переводились автоматически, нажми ⚙ вверху.</p>
+ <p class="hint" id="setsHint" hidden>Есть код от друга? Введи его в ⚙ вверху — слова будут храниться в Google Таблице, синхронизироваться между устройствами и переводиться сами.</p>
  <div class="setgrid" id="setgrid"></div>
  <details id="presetsBox">
   <summary>Готовые наборы</summary>
@@ -216,10 +217,10 @@ h2{font-size:22px;margin:4px 0}
 :root,:root[data-theme=dark]{color-scheme:light;--bg:#eef0ff;--card:#fff;--ink:#14141f;--mute:#5b6184;--line:#d4d9f5;--acc:#3554ff;--acc2:#2338b8;--hi:#ffd23f;--bad:#c4303a;--ok:#2f8a2a}
 body{font:16px/1.4 Pixellari,ui-monospace,monospace;background:#eef0ff url(tile_bg.png) repeat;color:#14141f}
 input,textarea,select,.wt,.big,.ex,.opt,.plist div,.mist,.tr,.ipa,#draft .big{font-family:Inter,system-ui,sans-serif}
-.n,.card,.chip,.b1,.b2,.setc,.preset,.mode,.opt,#list,.plist,.say,#sync,#gear,.tabs button,#add input,#add button,input,textarea,select,.stats>div,.mascot,#toast,.due,.pbar{clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);border-radius:0!important}
+.n,.card,.chip,.b1,.b2,.setc,.preset,.mode,.opt,#list,.plist,.say,.a2hs,#sync,#gear,.tabs button,#add input,#add button,input,textarea,select,.stats>div,.mascot,#toast,.due,.pbar{clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);border-radius:0!important}
 input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid #ffd23f;outline-offset:-8px}
 /* light window */
-.card,.b2,.chip,.setc,.preset,.mode,.opt,#list,.plist,.say,#sync,#gear,.tabs button.on,#add input,input,textarea,select,.lhead .back{background:linear-gradient(180deg,#fff calc(100% - 12px),#eef0ff calc(100% - 12px) calc(100% - 6px),#e3e7fb calc(100% - 6px));border:0!important;box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #fff,inset 0 0 0 6px #d4d9f5;color:#14141f}
+.card,.b2,.chip,.setc,.preset,.mode,.opt,#list,.plist,.say,.a2hs,#sync,#gear,.tabs button.on,#add input,input,textarea,select,.lhead .back{background:linear-gradient(180deg,#fff calc(100% - 12px),#eef0ff calc(100% - 12px) calc(100% - 6px),#e3e7fb calc(100% - 6px));border:0!important;box-shadow:inset 0 0 0 2px #14141f,inset 0 0 0 4px #fff,inset 0 0 0 6px #d4d9f5;color:#14141f}
 input,textarea,select{padding:12px 14px}
 #search{background:#d4d9f5!important;box-shadow:inset 0 0 0 2px #14141f,inset 0 2px 0 2px #9aa3d6!important;padding-left:44px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1H1zM0 1h1v3H0zM4 1h1v3H4zM1 4h3v1H1zM4 5h1v1H4zM5 6h2v1H5zM5 5h1v1H5z' fill='%235b6184'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:15px center!important;background-size:14px 14px!important}
 /* dark window */
@@ -305,6 +306,10 @@ body.playing #tPlay .stage.m-cards,body.playing #tPlay .stage.m-choice{min-heigh
 .swrow input[type=checkbox]:checked{background:#3554ff}
 .swrow input[type=checkbox]:checked::before{transform:translateX(24px)}
 .swrow input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.a2hs{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 8px 12px 14px;margin-bottom:14px;box-shadow:inset 4px 0 0 var(--hi)}
+.a2hs div{flex:1}.a2hs b{display:block}.a2hs p{margin:4px 0 0;font-size:14px;color:var(--mute)}.a2hs p b{display:inline;color:var(--ink)}
+#a2hs{border-left:6px solid #ffd23f}
+.a2hs .x{flex:none;width:36px;height:36px;min-height:36px;padding:0;color:var(--mute);font-size:16px}
 #tSetup .scroll{flex-wrap:wrap;overflow:visible}
 #tSetup .btns{position:sticky;bottom:0;z-index:2;margin:10px -16px 0;padding:14px 16px max(16px,calc(10px + env(safe-area-inset-bottom)));background:linear-gradient(rgba(238,240,255,0),#eef0ff 22px)}
 #tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
@@ -444,6 +449,28 @@ async function flush(){
   outbox=outbox.slice(n);store(LS+'.out',outbox);
   flushing=false;if(outbox.length)flush();else setSync('ok');
  }catch(e){flushing=false;setSync(e.code==='auth'?'auth':'offline');rt=setTimeout(flush,30000)}
+}
+/* ---------- подключение: адрес скрипта вшит, человеку нужен только код ---------- */
+const DEFAULT_URL='https://script.google.com/macros/s/AKfycbyNDV_BqX4u1jRzSQjFqHqPzMYhrWAZ9qXbbxdscfNU0xx4BBSXcE7MV246QCqPnJg0FA/exec';
+function connectTo(url,code){
+ const other=!!(cfg.code&&cfg.code!==code)||!!(cfg.url&&cfg.url!==url);
+ // другой словарь: не переносим туда чужие слова и неотправленные правки
+ if(other){outbox=[];store(LS+'.out',outbox);words={};persist()}
+ cfg={url,code,synced:other?true:(cfg.url===url&&cfg.code===code&&!!cfg.synced)};store(LS+'.cfg',cfg);
+}
+/* ссылка-приглашение: …/slovarik/#код */
+async function acceptInvite(){
+ let h=location.hash.slice(1);if(!h)return false;
+ try{h=decodeURIComponent(h)}catch(e){}
+ if(h.startsWith('c='))h=h.slice(2);
+ h=h.trim();
+ history.replaceState(null,'',location.pathname+location.search);
+ if(h.length<8||/\s/.test(h))return false;
+ if(cfg.code===h&&cfg.url)return false;
+ if(cfg.code&&!confirm('Это приглашение в другой словарь. Переключиться на него? Слова этого словаря останутся в его таблице, а на этом устройстве появятся слова из приглашения.'))return false;
+ setSync('load');
+ try{await api('list',{},{url:DEFAULT_URL,code:h});connectTo(DEFAULT_URL,h);renderAll();toast('Мяу! Словарик подключён');await pull();return true}
+ catch(e){toast(e.code==='auth'?'Код из ссылки не подошёл — спроси того, кто тебя пригласил':'Не получилось подключиться — проверь интернет и открой ссылку ещё раз');setSync(cfg.url?'load':'none');return false}
 }
 async function pull(){
  if(!cfg.url){setSync('none');return}
@@ -636,7 +663,7 @@ function renderDraft(){
 }
 async function lookup(q){
  draft={w:q,ipa:'',pos:'',opts:[],ex:'',exRu:'',forms:'',set:(view==='list'&&fset!=='*'&&!fq)?fset:lastSet,loading:true};renderDraft();
- if(!cfg.url){draft.loading=false;draft.note='Чтобы перевод подтягивался сам, подключи таблицу — кнопка ⚙ вверху. Пока впиши перевод вручную.';renderDraft();return}
+ if(!cfg.url){draft.loading=false;draft.note='Чтобы перевод подтягивался сам, введи свой код в ⚙ вверху. Пока впиши перевод вручную.';renderDraft();return}
  try{
   const r=await api('lookup',{q});
   if(!draft)return;
@@ -679,10 +706,10 @@ function openEdit(id){
 function closeSheet(){$('#sheet').hidden=true;editId=null}
 function openSettings(){
  editId=null;
- $('#sheetBody').innerHTML=`<h2>Подключение к таблице</h2>
- <p class="note">Слова будут храниться в твоей Google Таблице и синхронизироваться между устройствами, а переводы — подтягиваться из Яндекс.Словаря.</p>
- <label class="l" for="cUrl">Адрес скрипта (заканчивается на /exec)</label><input id="cUrl" type="url" value="${esc(cfg.url||'')}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="none" autocorrect="off" spellcheck="false">
- <label class="l" for="cCode">Секретный код из скрипта</label><input id="cCode" value="${esc(cfg.code||'')}" autocapitalize="none" autocorrect="off" spellcheck="false">
+ $('#sheetBody').innerHTML=`<h2>Подключение</h2>
+ <p class="note">С кодом слова хранятся в Google Таблице и синхронизируются между устройствами, перевод и примеры подтягиваются сами, работают напоминания. Код выдаёт тот, кто тебя пригласил.</p>
+ <label class="l" for="cCode">Твой код</label><input id="cCode" value="${esc(cfg.code||'')}" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="например, kotik-lilac-47-moon">
+ <details class="own"${cfg.url&&cfg.url!==DEFAULT_URL?' open':''}><summary>Своя таблица</summary><label class="l" for="cUrl">Адрес скрипта (заканчивается на /exec)</label><input id="cUrl" type="url" value="${esc(cfg.url||DEFAULT_URL)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="none" autocorrect="off" spellcheck="false"></details>
  <p class="note" id="cMsg"></p>
  <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button><button class="b2" data-act="close">Закрыть</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div>
  <label class="swrow"><span>Звуки в тренировке<small>Тихие сигналы на ответы и итоги</small></span><input type="checkbox" role="switch" data-act="snd" id="sndChk"${sndOn?' checked':''}></label>
@@ -692,10 +719,10 @@ function openSettings(){
 async function saveSettings(btn){
  const url=$('#cUrl').value.trim(),code=$('#cCode').value.trim(),msg=$('#cMsg');
  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){msg.textContent='Нужен адрес веб-приложения Apps Script, он начинается с https://script.google.com/ и заканчивается на /exec';return}
- if(!code){msg.textContent='Впиши секретный код';return}
+ if(!code){msg.textContent='Впиши свой код';return}
  btn.disabled=true;msg.textContent='Проверяю…';
- try{await api('list',{},{url,code});cfg={url,code,synced:cfg.url===url&&cfg.synced};store(LS+'.cfg',cfg);closeSheet();toast('Таблица подключена');pull()}
- catch(e){btn.disabled=false;msg.textContent=e.code==='auth'?'Код не совпадает с SECRET в скрипте.':'Не получилось достучаться до скрипта. Проверь адрес и что доступ открыт для «Все».'}
+ try{await api('list',{},{url,code});connectTo(url,code);renderAll();closeSheet();toast('Подключено');pull()}
+ catch(e){btn.disabled=false;msg.textContent=e.code==='auth'?'Такого кода нет. Проверь его у того, кто тебя пригласил.':'Не получилось достучаться до скрипта. Проверь адрес и что доступ открыт для «Все».'}
 }
 
 /* reminders (web push) */
@@ -705,7 +732,7 @@ const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notific
 async function pushReg(){return (await navigator.serviceWorker.getRegistration())||navigator.serviceWorker.register('sw.js')}
 async function renderPush(){
  const m=$('#pMsg'),b=$('#pBtns');if(!m)return;b.innerHTML='';
- if(!cfg.url){m.textContent='Сначала подключи таблицу — напоминания приходят по словам из неё.';return}
+ if(!cfg.url){m.textContent='Сначала введи свой код — напоминания приходят по словам из таблицы.';return}
  if(!pushOk()){m.textContent=/iP(hone|ad|od)/.test(navigator.userAgent)&&!isStandalone()?'Открой Meowcabulary с иконки на экране «Домой»: из Safari уведомления не работают.':'Этот браузер не умеет уведомления. На iPhone нужен iOS 16.4 или новее и запуск с экрана «Домой».';return}
  if(Notification.permission==='denied'){m.textContent='Уведомления запрещены. Включи их: Настройки iPhone → Уведомления → Meowcabulary.';return}
  let sub=null;try{sub=await (await pushReg()).pushManager.getSubscription()}catch(e){}
@@ -866,6 +893,7 @@ document.addEventListener('click',e=>{
  if(a==='dcancel'){draft=null;renderDraft();$('#q').value='';return}
  if(a==='close'){closeSheet();return}
  if(a==='settings'){openSettings();return}
+ if(a==='a2hsoff'){$('#a2hs').hidden=true;try{localStorage.setItem(LS+'.a2hs','0')}catch(e){}return}
  if(a==='snd'){sndOn=t.checked;try{localStorage.setItem(LS+'.snd',sndOn?'1':'0')}catch(e){}sfx('ok');return}
  if(a==='syncnow'){if(!cfg.url||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
  if(a==='cfgsave'){saveSettings(t);return}
@@ -907,7 +935,7 @@ if(canSpeak){try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e
  const unlock=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}};
  document.addEventListener('touchend',unlock,{once:true});document.addEventListener('click',unlock,{once:true});}
 
-renderAll();setSync(cfg.url?'load':'none');pull();
+renderAll();setSync(cfg.url?'load':'none');acceptInvite().then(ok=>{if(!ok)pull()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#presetsBox').addEventListener('toggle',e=>{if(e.target.open)loadPresets()});
 if(!Object.keys(words).length){$('#presetsBox').open=true;loadPresets()}
@@ -917,6 +945,19 @@ function checkStuck(){const bar=document.querySelector('#tPlay .stage>.btns:last
 addEventListener('scroll',checkStuck,{passive:true});addEventListener('resize',checkStuck);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastPull>20000&&!sess){lastPull=Date.now();pull()}});
 }
+/* ---------- подсказка новичкам: добавить на экран «Домой» ---------- */
+(function(){const el=document.getElementById('a2hs');if(!el)return;
+ const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const android=/Android/.test(navigator.userAgent);
+ let off=false;try{off=localStorage.getItem('slovarik.v1.a2hs')==='0'}catch(e){}
+ if(standalone||off||!(ios||android))return;
+ const SHARE='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>';
+ el.querySelector('p').innerHTML=ios
+  ?`Нажми ${SHARE} <b>Поделиться</b> внизу Safari → <b>«На экран „Домой“»</b>. Так слова надёжнее сохранятся и заработают напоминания.`
+  :`Открой меню <b>⋮</b> браузера → <b>«Добавить на главный экран»</b>. Так приложение откроется без адресной строки и заработают напоминания.`;
+ el.hidden=false;
+})();
 </script>
 </body>
 </html>
