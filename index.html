@@ -297,6 +297,13 @@ body.playing #tPlay .stage.m-cards,body.playing #tPlay .stage.m-choice{min-heigh
 .fcc i{display:block;width:100%;max-width:34px;background:var(--acc);box-shadow:inset 0 0 0 2px #14141f}.fcc.now i{background:var(--hi)}.fcc span{color:var(--mute)}.fcc.now span{color:var(--ink);font-weight:700}
 .adds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.adds b{display:block;font-size:28px;line-height:1.1}.adds span{font-size:13px;color:var(--mute)}
 .str{display:grid;gap:6px}.strt{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.strt span,.strs{font-size:13px;color:var(--mute)}.strt span{flex:none}
+.swrow{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;margin:16px 0 4px;cursor:pointer}
+.swrow span{display:grid;gap:2px}.swrow small{font-size:13px;color:var(--mute)}
+.swrow input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:56px;height:32px;padding:0;margin:0;border:0;border-radius:0;position:relative;cursor:pointer;background:#d4d9f5;box-shadow:inset 0 0 0 2px #14141f;transition:background .15s}
+.swrow input[type=checkbox]::before{content:"";position:absolute;top:5px;left:5px;width:22px;height:22px;background:#fff;box-shadow:inset 0 0 0 2px #14141f,inset 0 -4px 0 #d4d9f5;transition:transform .15s}
+.swrow input[type=checkbox]:checked{background:#3554ff}
+.swrow input[type=checkbox]:checked::before{transform:translateX(24px)}
+.swrow input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 #tSetup .scroll{flex-wrap:wrap;overflow:visible}
 #tSetup .btns{position:sticky;bottom:0;z-index:2;margin:10px -16px 0;padding:14px 16px max(16px,calc(10px + env(safe-area-inset-bottom)));background:linear-gradient(rgba(238,240,255,0),#eef0ff 22px)}
 #tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
@@ -677,6 +684,7 @@ function openSettings(){
  <label class="l" for="cCode">Секретный код из скрипта</label><input id="cCode" value="${esc(cfg.code||'')}" autocapitalize="none" autocorrect="off" spellcheck="false">
  <p class="note" id="cMsg"></p>
  <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button><button class="b2" data-act="close">Закрыть</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div>
+ <label class="swrow"><span>Звуки в тренировке<small>Тихие сигналы на ответы и итоги</small></span><input type="checkbox" role="switch" data-act="snd" id="sndChk"${sndOn?' checked':''}></label>
  <label class="l">Напоминания</label><p class="note" id="pMsg">Проверяю…</p><div class="btns" id="pBtns"></div>`;
  $('#sheet').hidden=false;renderPush();
 }
@@ -775,7 +783,20 @@ function grade(id,ok){
  if(ok){c.lv=Math.min(6,(c.lv||0)+1);c.due=addDays(INT[c.lv])}else{c.lv=Math.max(0,(c.lv||0)-2);c.due=today()}
  words[id]=c;put(c);renderStats();
 }
-function answer(ok){if(sess.ans)return;sess.ans={ok};sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
+/* ---------- тихие звуки (генерируются в браузере, работают офлайн) ---------- */
+let sndOn=true;try{sndOn=localStorage.getItem(LS+'.snd')!=='0'}catch(e){}
+let actx=null;
+function sfx(kind){if(!sndOn)return;try{
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!actx)actx=new AC();if(actx.state==='suspended')actx.resume();
+ const t0=actx.currentTime+0.01,out=actx.createGain();out.gain.value=0.05;out.connect(actx.destination);
+ const tone=(f,at,dur,type,f2)=>{const o=actx.createOscillator(),g=actx.createGain();o.type=type||'triangle';o.frequency.setValueAtTime(f,t0+at);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+at+dur);
+  g.gain.setValueAtTime(0,t0+at);g.gain.linearRampToValueAtTime(1,t0+at+0.012);g.gain.exponentialRampToValueAtTime(0.001,t0+at+dur);o.connect(g);g.connect(out);o.start(t0+at);o.stop(t0+at+dur+0.02)};
+ if(kind==='ok'){tone(880,0,0.09);tone(1318.5,0.07,0.14)}
+ else if(kind==='bad'){out.gain.value=0.06;tone(247,0,0.22,'triangle',196)}
+ else if(kind==='end'){[523.25,659.25,783.99].forEach((f,i)=>tone(f,i*0.09,0.18))}
+ else if(kind==='perfect'){[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,i*0.09,i===3?0.4:0.18))}
+}catch(e){}}
+function answer(ok){if(sess.ans)return;sess.ans={ok};sfx(ok?'ok':'bad');sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
 function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;sess.prev=null;sess.typo=false;sess.form=false;sess.gap=null;sess.typed='';renderQ()}
 function exHtml(w){return exPairs(w).map(([en,ru])=>`<p class="ex">${esc(en)}${ru?`<i>${esc(ru)}</i>`:''}</p>`).join('')}
 /* typing modes: after an answer the input stays (keyboard stays open), Enter goes to the next word */
@@ -784,7 +805,7 @@ const overBtn=()=>!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-a
 function renderQ(){
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
-  const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);
+  const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);if(!sess.endSnd&&sess.res.length){sess.endSnd=1;sfx(wrong.length?'end':'perfect')}
   el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big">${right} из ${sess.res.length}</div>${sess.early?`<p class="ex">Закончено досрочно: пройдено ${sess.res.length} из ${sess.early}. Остальные слова подождут следующей тренировки.</p>`:''}<p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
   <div class="btns" style="width:100%">${wrong.length?`<button class="b1" data-act="retry">Повторить ошибки</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
   return;
@@ -844,6 +865,7 @@ document.addEventListener('click',e=>{
  if(a==='dcancel'){draft=null;renderDraft();$('#q').value='';return}
  if(a==='close'){closeSheet();return}
  if(a==='settings'){openSettings();return}
+ if(a==='snd'){sndOn=t.checked;try{localStorage.setItem(LS+'.snd',sndOn?'1':'0')}catch(e){}sfx('ok');return}
  if(a==='syncnow'){if(!cfg.url||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
  if(a==='cfgsave'){saveSettings(t);return}
  if(a==='pushon'){pushOn(t);return}
@@ -861,7 +883,7 @@ document.addEventListener('click',e=>{
  if(a==='know'){answer(t.dataset.ok==='1');next();return}
  if(a==='opt'){if(sess.ans)return;const i=+t.dataset.i;sess.pick=i;const ok=sess.opts[i].id===sess.items[sess.i];answer(ok);renderQ();if(ok){const at=sess.i;setTimeout(()=>{if(sess&&sess.i===at&&sess.ans)next()},800)}return}
  if(a==='giveup'){sess.typed='';sess.prev=null;answer(false);renderQ();return}
- if(a==='override'){const id=sess.items[sess.i];if(sess.prev&&words[id]){words[id]=sess.prev;grade(id,true);const r=sess.res[sess.res.length-1];if(r&&r.id===id)r.ok=true;sess.ans={ok:true};sess.typo=false;sess.prev=null;renderQ()}return}
+ if(a==='override'){const id=sess.items[sess.i];if(sess.prev&&words[id]){words[id]=sess.prev;grade(id,true);sfx('ok');const r=sess.res[sess.res.length-1];if(r&&r.id===id)r.ok=true;sess.ans={ok:true};sess.typo=false;sess.prev=null;renderQ()}return}
  if(a==='next'){next();return}
  if(a==='import'){
   const set=$('#impSet').value.trim();let n=0;
