@@ -472,6 +472,24 @@ async function acceptInvite(){
  try{await api('list',{},{url:DEFAULT_URL,code:h});connectTo(DEFAULT_URL,h);renderAll();toast('Мяу! Словарик подключён');await pull();return true}
  catch(e){toast(e.code==='auth'?'Код из ссылки не подошёл — спроси того, кто тебя пригласил':'Не получилось подключиться — проверь интернет и открой ссылку ещё раз');setSync(cfg.url?'load':'none');return false}
 }
+/* ---------- статистика использования для доработок: только счётчики за день, без слов ---------- */
+const APP_VER='2026-12-16';
+let statOn=true;try{statOn=localStorage.getItem(LS+'.statOn')!=='0'}catch(e){}
+let statDays=load(LS+'.stat',{}),statSending=false,statLast=0,statN=0;
+function statBump(f){if(!statOn)return;const d=today();const s=statDays[d]||(statDays[d]={d,opens:0,trains:0,answers:0,correct:0,early:0,modes:{}});f(s);s.dirty=++statN+Date.now();store(LS+'.stat',statDays)}
+async function statSend(force){
+ if(!statOn||!cfg.url||!cfg.code||statSending)return;if(!force&&Date.now()-statLast<60000)return;
+ const ds=Object.values(statDays).filter(s=>s.dirty);if(!ds.length)return;
+ const ua=navigator.userAgent,t=today(),a=Object.values(words),d0=new Date();d0.setHours(0,0,0,0);
+ const plat=/iPhone|iPod/.test(ua)?'iphone':(/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?'ipad':/Android/.test(ua)?'android':'computer';
+ const pwa=!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+ const marks=ds.map(s=>s.dirty);
+ const days=ds.map(s=>{const o=Object.assign({},s);delete o.dirty;if(s.d===t){o.words=a.length;o.learned=a.filter(w=>(w.lv||0)>=5).length;o.added=a.filter(w=>(w.added||0)>=d0.getTime()).length}else{o.words=s.words||0;o.learned=s.learned||0;o.added=s.added||0}o.plat=plat;o.pwa=pwa;o.ver=APP_VER;return o});
+ days.forEach(o=>{if(o.d===t){const s=statDays[t];s.words=o.words;s.learned=o.learned;s.added=o.added}});
+ statSending=true;statLast=Date.now();
+ try{await api('stat',{days});ds.forEach((s,i)=>{if(s.dirty===marks[i])delete s.dirty});Object.keys(statDays).forEach(d=>{if(d<t&&!statDays[d].dirty)delete statDays[d]});store(LS+'.stat',statDays)}catch(e){}
+ statSending=false;
+}
 async function pull(){
  if(!cfg.url){setSync('none');return}
  try{
@@ -479,7 +497,7 @@ async function pull(){
   const m={};(j.words||[]).forEach(w=>{if(w&&w.id)m[w.id]=w});
   if(!cfg.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});cfg.synced=true;store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
   outbox.forEach(o=>{if(o.a==='put')m[o.w.id]=o.w;else delete m[o.id]});
-  words=m;persist();renderAll();flush();
+  words=m;persist();renderAll();flush();statSend();
  }catch(e){setSync(e.code==='auth'?'auth':'offline')}
 }
 
@@ -713,6 +731,7 @@ function openSettings(){
  <p class="note" id="cMsg"></p>
  <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button><button class="b2" data-act="close">Закрыть</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div>
  <label class="swrow"><span>Звуки в тренировке<small>Тихие сигналы на ответы и итоги</small></span><input type="checkbox" role="switch" data-act="snd" id="sndChk"${sndOn?' checked':''}></label>
+ <label class="swrow"><span>Делиться статистикой<small>Сколько раз открыто приложение, сколько тренировок и ответов, тип устройства — чтобы улучшать приложение. Сами слова не отправляются.</small></span><input type="checkbox" role="switch" data-act="statOn" id="statChk"${statOn?' checked':''}></label>
  <label class="l">Напоминания</label><p class="note" id="pMsg">Проверяю…</p><div class="btns" id="pBtns"></div>`;
  $('#sheet').hidden=false;renderPush();
 }
@@ -801,6 +820,7 @@ function renderSetup(){
  <p class="note">${esc(msg)}</p><div class="btns"><button class="b1" data-act="start"${ok?'':' disabled style="opacity:.5"'}>Начать</button></div>`;
 }
 function start(ids){
+ statBump(s=>{s.trains++;s.modes[tmode]=(s.modes[tmode]||0)+1});
  let items;
  if(ids)items=ids;
  else{const pool=poolFor(tset);let due=pool.filter(isDue).sort((a,b)=>(a.lv||0)-(b.lv||0)||String(a.due).localeCompare(String(b.due)));if(!due.length)due=shuffle(pool);items=shuffle(due.slice(0,20)).map(w=>w.id)}
@@ -824,7 +844,7 @@ function sfx(kind){if(!sndOn)return;try{
  else if(kind==='end'){[523.25,659.25,783.99].forEach((f,i)=>tone(f,i*0.09,0.18))}
  else if(kind==='perfect'){[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,i*0.09,i===3?0.4:0.18))}
 }catch(e){}}
-function answer(ok){if(sess.ans)return;sess.ans={ok};sfx(ok?'ok':'bad');sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
+function answer(ok){if(sess.ans)return;sess.ans={ok};statBump(s=>{s.answers++;if(ok)s.correct++});sfx(ok?'ok':'bad');sess.res.push({id:sess.items[sess.i],ok});grade(sess.items[sess.i],ok)}
 function next(){sess.i++;sess.ans=null;sess.flip=false;sess.opts=null;sess.prev=null;sess.typo=false;sess.form=false;sess.gap=null;sess.typed='';renderQ()}
 function exHtml(w){return exPairs(w).map(([en,ru])=>`<p class="ex">${esc(en)}${ru?`<i>${esc(ru)}</i>`:''}</p>`).join('')}
 /* typing modes: after an answer the input stays (keyboard stays open), Enter goes to the next word */
@@ -833,7 +853,7 @@ const overBtn=()=>!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-a
 function renderQ(){
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
-  const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);if(!sess.endSnd&&sess.res.length){sess.endSnd=1;sfx(wrong.length?'end':'perfect')}
+  const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);if(!sess.endSnd&&sess.res.length){sess.endSnd=1;statSend(true);sfx(wrong.length?'end':'perfect')}
   el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big">${right} из ${sess.res.length}</div>${sess.early?`<p class="ex">Закончено досрочно: пройдено ${sess.res.length} из ${sess.early}. Остальные слова подождут следующей тренировки.</p>`:''}<p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
   <div class="btns" style="width:100%">${wrong.length?`<button class="b1" data-act="retry">Повторить ошибки</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
   return;
@@ -894,6 +914,7 @@ document.addEventListener('click',e=>{
  if(a==='close'){closeSheet();return}
  if(a==='settings'){openSettings();return}
  if(a==='a2hsoff'){$('#a2hs').hidden=true;try{localStorage.setItem(LS+'.a2hs','0')}catch(e){}return}
+ if(a==='statOn'){statOn=t.checked;try{localStorage.setItem(LS+'.statOn',statOn?'1':'0')}catch(e){}if(!statOn){statDays={};store(LS+'.stat',statDays)}return}
  if(a==='snd'){sndOn=t.checked;try{localStorage.setItem(LS+'.snd',sndOn?'1':'0')}catch(e){}sfx('ok');return}
  if(a==='syncnow'){if(!cfg.url||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
  if(a==='cfgsave'){saveSettings(t);return}
@@ -907,12 +928,12 @@ document.addEventListener('click',e=>{
  if(a==='tsetf'){tset=t.dataset.set;renderSetup();return}
  if(a==='start'){start();return}
  if(a==='retry'){start(sess.res.filter(r=>!r.ok).map(r=>r.id));return}
- if(a==='tback'){if(sess&&sess.res.length&&sess.i<sess.items.length){sess.early=sess.items.length;sess.i=sess.items.length;renderQ();window.scrollTo(0,0);return}sess=null;document.body.classList.remove("playing");$('#tPlay').hidden=true;$('#tSetup').hidden=false;renderSetup();return}
+ if(a==='tback'){if(sess&&sess.res.length&&sess.i<sess.items.length){sess.early=sess.items.length;sess.i=sess.items.length;statBump(s=>s.early++);renderQ();window.scrollTo(0,0);return}sess=null;document.body.classList.remove("playing");$('#tPlay').hidden=true;$('#tSetup').hidden=false;renderSetup();return}
  if(a==='flip'){sess.flip=true;renderQ();return}
  if(a==='know'){answer(t.dataset.ok==='1');next();return}
  if(a==='opt'){if(sess.ans)return;const i=+t.dataset.i;sess.pick=i;const ok=sess.opts[i].id===sess.items[sess.i];answer(ok);renderQ();if(ok){const at=sess.i;setTimeout(()=>{if(sess&&sess.i===at&&sess.ans)next()},800)}return}
  if(a==='giveup'){sess.typed='';sess.prev=null;answer(false);renderQ();return}
- if(a==='override'){const id=sess.items[sess.i];if(sess.prev&&words[id]){words[id]=sess.prev;grade(id,true);sfx('ok');const r=sess.res[sess.res.length-1];if(r&&r.id===id)r.ok=true;sess.ans={ok:true};sess.typo=false;sess.prev=null;renderQ()}return}
+ if(a==='override'){const id=sess.items[sess.i];if(sess.prev&&words[id]){words[id]=sess.prev;grade(id,true);sfx('ok');statBump(s=>s.correct++);const r=sess.res[sess.res.length-1];if(r&&r.id===id)r.ok=true;sess.ans={ok:true};sess.typo=false;sess.prev=null;renderQ()}return}
  if(a==='next'){next();return}
  if(a==='import'){
   const set=$('#impSet').value.trim();let n=0;
@@ -935,7 +956,7 @@ if(canSpeak){try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e
  const unlock=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}};
  document.addEventListener('touchend',unlock,{once:true});document.addEventListener('click',unlock,{once:true});}
 
-renderAll();setSync(cfg.url?'load':'none');acceptInvite().then(ok=>{if(!ok)pull()});
+statBump(s=>s.opens++);renderAll();setSync(cfg.url?'load':'none');acceptInvite().then(ok=>{if(!ok)pull()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#presetsBox').addEventListener('toggle',e=>{if(e.target.open)loadPresets()});
 if(!Object.keys(words).length){$('#presetsBox').open=true;loadPresets()}
@@ -943,6 +964,7 @@ let lastPull=Date.now();
 /* white backing under the answer buttons only while they are pinned to the screen bottom */
 function checkStuck(){const bar=document.querySelector('#tPlay .stage>.btns:last-child');if(!bar)return;const s=bar.parentElement.getBoundingClientRect();bar.classList.toggle('stuck',s.bottom>innerHeight+1)}
 addEventListener('scroll',checkStuck,{passive:true});addEventListener('resize',checkStuck);
+let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();statSend(true)}else if(hiddenAt&&Date.now()-hiddenAt>10*60000)statBump(s=>s.opens++);});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastPull>20000&&!sess){lastPull=Date.now();pull()}});
 }
 /* ---------- подсказка новичкам: добавить на экран «Домой» ---------- */
