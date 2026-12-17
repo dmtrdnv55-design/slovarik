@@ -666,7 +666,7 @@ function countPicked(){const n=document.querySelectorAll('#sheetBody .pc:checked
 function addPreset(i,keys){
  const p=PRESETS.sets[i];if(!p)return;
  const have=new Set(Object.values(words).map(w=>norm(w.w)));let n=0;const t=Date.now();
- p.words.forEach((x,k)=>{if(keys&&!keys.has(k))return;if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:'',exRu:'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k};words[w.id]=w;outbox.push({a:'put',w});n++});
+ p.words.forEach((x,k)=>{if(keys&&!keys.has(k))return;if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:x[4]||'',exRu:x[5]||'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k};words[w.id]=w;outbox.push({a:'put',w});n++});
  persist();store(LS+'.out',outbox);flushSoon();renderAll();
  toast(n?`Добавлено ${n} слов в «${p.name}»`:'Все выбранные слова уже есть');
 }
