@@ -311,6 +311,8 @@ body.playing #tPlay .stage.m-cards,body.playing #tPlay .stage.m-choice{min-heigh
 #a2hs{border-left:6px solid #ffd23f}
 .a2hs .x{flex:none;width:36px;height:36px;min-height:36px;padding:0;color:var(--mute);font-size:16px}
 .setpick{display:grid;gap:8px}.setpick select{width:100%;min-height:44px}
+.res.soft{color:var(--ink);background:light-dark(#fff6d6,#3a3320);border-radius:10px;padding:8px 12px;font-weight:500}
+.opt.wrong.soft{border-color:var(--line);background:var(--card);opacity:.6}
 #tSetup .scroll{flex-wrap:wrap;overflow:visible}
 #tSetup .btns{position:sticky;bottom:0;z-index:2;margin:10px -16px 0;padding:14px 16px max(16px,calc(10px + env(safe-area-inset-bottom)));background:linear-gradient(rgba(238,240,255,0),#eef0ff 22px)}
 #tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
@@ -558,11 +560,14 @@ function quickStart(kind,set){
  if(tmode==='gap'){const g=pool.filter(hasGap);if(g.length)pool=g;else{tmode='cards';toast('У этих слов нет примеров — тренировка в режиме «Карточки»')}}
  pool=kind==='new'?pool.sort((a,b)=>(a.added||0)-(b.added||0)):pool.sort((a,b)=>(a.lv||0)-(b.lv||0)||String(a.due).localeCompare(String(b.due)));
  tset=set;$('[data-tab=train]').click();
+ if(kind==='new'){startLearn(shuffle(pool.slice(0,LEARN_N)).map(w=>w.id));return}
  start(shuffle(pool.slice(0,20)).map(w=>w.id));
  window.scrollTo(0,0);
 }
 function dueMsg(pool){const nw=pool.filter(isNew).length,rev=pool.filter(isRev).length;
- return nw||rev?[nw?`Изучить: ${nw}`:'',rev?`${nw?'повторить':'Повторить'}: ${rev}`:''].filter(Boolean).join(', ')+'. За раз — до 20 слов.':'Всё повторено! Можно потренировать случайные слова.'}
+ if(rev)return `Повторить: ${rev}. За раз — до 20 слов.`+(nw?` Новые слова (${nw}) — кнопкой «Изучить».`:'');
+ if(nw)return `Новых слов: ${nw}. Начнём со знакомства — по ${LEARN_N} за раз, без оценок.`;
+ return 'Всё повторено! Можно потренировать случайные слова.'}
 function renderList(){
  const all=Object.values(words),sets=setsList();
  $('#setlist').innerHTML=sets.map(s=>`<option value="${esc(s[0])}">`).join('');
@@ -830,7 +835,7 @@ function start(ids){
  statBump(s=>{s.trains++;s.modes[tmode]=(s.modes[tmode]||0)+1});
  let items;
  if(ids)items=ids;
- else{const pool=poolFor(tset);let due=pool.filter(isDue).sort((a,b)=>(a.lv||0)-(b.lv||0)||String(a.due).localeCompare(String(b.due)));if(!due.length)due=shuffle(pool);items=shuffle(due.slice(0,20)).map(w=>w.id)}
+ else{const pool=poolFor(tset),nw=pool.filter(isNew);if(!pool.some(isRev)&&nw.length){statBump(s=>{s.trains--;s.modes[tmode]--});startLearn(shuffle(nw.sort((a,b)=>(a.added||0)-(b.added||0)).slice(0,LEARN_N)).map(w=>w.id));return}let due=pool.filter(isRev).sort((a,b)=>(a.lv||0)-(b.lv||0)||String(a.due).localeCompare(String(b.due)));if(!due.length)due=shuffle(pool);items=shuffle(due.slice(0,20)).map(w=>w.id)}
  document.body.classList.add("playing");sess={items,i:0,res:[],ans:null,dirs:items.map(()=>tdir==='mix'?(Math.random()<.5?'en':'ru'):tdir)};$('#tSetup').hidden=true;$('#tPlay').hidden=false;renderQ();
 }
 function grade(id,ok){
@@ -857,7 +862,53 @@ function exHtml(w){return exPairs(w).map(([en,ru])=>`<p class="ex">${esc(en)}${r
 /* typing modes: after an answer the input stays (keyboard stays open), Enter goes to the next word */
 const NEXT_FORM=`<form class="ansf" id="ansf" autocomplete="off"><input id="ans" placeholder="Enter — дальше" aria-label="Нажми Enter, чтобы перейти дальше" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"><button class="b1" style="flex:none">Дальше</button></form>`;
 const overBtn=()=>!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-act="override" style="min-height:34px;padding:0 14px;font-size:14px">Засчитать — я был прав</button>`:'';
+/* ---------- «Знакомство»: новые слова сначала показываем, потом мягко проверяем ---------- */
+const LEARN_N=10;
+function startLearn(ids){
+ statBump(s=>{s.trains++;s.modes.learn=(s.modes.learn||0)+1});
+ document.body.classList.add("playing");
+ sess={learn:true,phase:'intro',items:ids,i:0,known:[],keep:[],queue:[],j:0,tries:{},got:{},res:[],ans:null};
+ $('#tSetup').hidden=true;$('#tPlay').hidden=false;renderQ();window.scrollTo(0,0);
+}
+function setLv(id,lv){const w=words[id];if(!w)return;const c={...w,lv,due:addDays(INT[lv])};words[id]=c;put(c);renderStats()}
+function learnNext(){
+ const s=sess;s.ans=null;s.opts=null;s.pick=null;
+ if(s.phase==='intro'){s.i++;if(s.i<s.items.length)return renderQ();
+  if(s.keep.length&&Object.keys(words).length>=4){s.phase='check';s.queue=shuffle(s.keep);s.j=0;return renderQ()}
+  s.keep.forEach(id=>{if(!s.got[id]){s.got[id]=1;setLv(id,1)}});s.phase='done';return renderQ()}
+ if(s.phase==='check'){s.j++;if(s.j<s.queue.length)return renderQ();s.phase='done';return renderQ()}
+}
+function renderLearn(){
+ const el=$('#tPlay'),s=sess;
+ if(s.phase==='done'){
+  if(!s.endSnd){s.endSnd=1;statSend(true);sfx('end')}
+  const kn=s.known.length,got=Object.keys(s.got).length,miss=s.keep.filter(id=>!s.got[id]).map(id=>words[id]).filter(Boolean),seen=kn+s.keep.length;
+  const more=Object.values(words).filter(w=>(tset==='*'||setOf(w)===tset)&&isNew(w)).length;
+  el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big" style="font-size:28px">${seen?`Новых слов: ${seen}`:'Мур!'}</div>
+  ${got?`<p class="ex">Запомнил ${got} — завтра повторим.</p>`:''}${kn?`<p class="ex">Уже знал ${kn} — вернутся через пару дней для проверки.</p>`:''}
+  ${miss.length?`<p class="ex">Ещё не улеглись — вернутся в следующем знакомстве:</p><ul class="mist">${miss.map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
+  <div class="btns" style="width:100%">${more?`<button class="b1" data-act="quick" data-kind="new" data-set="${esc(tset||'*')}">Ещё ${Math.min(LEARN_N,more)} новых</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
+  return;
+ }
+ const intro=s.phase==='intro',id=intro?s.items[s.i]:s.queue[s.j],w=words[id];if(!w)return learnNext();
+ const n=intro?s.items.length:s.queue.length,k=intro?s.i:s.j;
+ const head=`<div class="qhead"><span>${intro?'Знакомство':'Проверка'} · ${k+1} / ${n}</span><button class="b2" data-act="tback" style="min-height:36px">Закончить</button></div><div class="bar"><i style="width:${k/n*100}%"></i></div>`;
+ const spk=canSpeak?`<button class="ic" data-act="say" data-say="${esc(w.w)}" aria-label="Произнести">${SPK}</button>`:'';
+ let body;
+ if(intro){
+  body=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${w.forms?`<div class="ex">${esc(w.forms)}</div>`:''}${spk}<div style="font-size:22px;font-weight:600">${esc(w.tr)}</div>${w.pos?`<div class="pos">${esc(w.pos)}</div>`:''}${exHtml(w)}
+  <div class="btns" style="width:100%"><button class="b2" data-act="lknow" style="flex:1">Уже знаю</button><button class="b1" data-act="lkeep">Запомню</button></div>`;
+ }else{
+  if(!s.opts){const lc=x=>String(x||'').trim().toLowerCase(),others=shuffle(Object.values(words).filter(o=>o.id!==w.id&&lc(o.tr)!==lc(w.tr))).slice(0,3);s.opts=shuffle([w,...others]).map(o=>({id:o.id,t:o.tr.split(',').slice(0,2).join(',')}))}
+  const note=s.ans?(s.ans.ok?`<div class="res y">Верно!</div>`:`<div class="res soft">Правильно: «${esc(w.tr)}». Повторим ещё раз чуть позже.</div>`):`<p class="ex" style="margin:0">Что значит это слово?</p>`;
+  body=`<div class="big">${esc(w.w)}</div><div class="ipa">${esc(w.ipa)}</div>${spk}${note}<div class="opts">${s.opts.map((o,i)=>{let c='';if(s.ans){if(o.id===w.id)c=' right';else if(s.pick===i)c=' wrong soft'}return `<button class="opt${c}" data-act="lopt" data-i="${i}">${esc(o.t)}</button>`}).join('')}</div>${s.ans&&!s.ans.ok?`<div class="btns" style="width:100%"><button class="b1" data-act="lnext">Дальше</button></div>`:''}`;
+ }
+ el.innerHTML=head+`<div class="card stage ${intro?'m-cards':'m-choice'}">${body}</div>`;
+ checkStuck();
+ if(intro&&canSpeak&&!s.said?.[id]){(s.said=s.said||{})[id]=1;say(w.w)}
+}
 function renderQ(){
+ if(sess&&sess.learn)return renderLearn();
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
   const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);if(!sess.endSnd&&sess.res.length){sess.endSnd=1;statSend(true);sfx(wrong.length?'end':'perfect')}
@@ -935,6 +986,13 @@ document.addEventListener('click',e=>{
  if(a==='tsetf'){tset=t.dataset.set;renderSetup();return}
  if(a==='start'){start();return}
  if(a==='retry'){start(sess.res.filter(r=>!r.ok).map(r=>r.id));return}
+ if(a==='tback'&&sess&&sess.learn&&sess.phase!=='done'&&(sess.i>0||sess.phase==='check')){if(sess.phase==='intro')sess.keep.forEach(id=>{if(!sess.got[id]){sess.got[id]=1;setLv(id,1)}});sess.phase='done';statBump(s=>s.early++);renderQ();window.scrollTo(0,0);return}
+ if(a==='lknow'){const id=sess.items[sess.i];sess.known.push(id);setLv(id,2);sfx('ok');learnNext();return}
+ if(a==='lkeep'){sess.keep.push(sess.items[sess.i]);learnNext();return}
+ if(a==='lnext'){learnNext();return}
+ if(a==='lopt'){const s=sess;if(s.ans)return;const i=+t.dataset.i,id=s.queue[s.j],ok=s.opts[i].id===id;s.pick=i;s.ans={ok};statBump(x=>{x.answers++;if(ok)x.correct++});
+  if(ok){sfx('ok');if(!s.got[id]){s.got[id]=1;setLv(id,1)}renderQ();const at=s.j;setTimeout(()=>{if(sess===s&&s.j===at&&s.ans)learnNext()},700)}
+  else{s.tries[id]=(s.tries[id]||0)+1;if(s.tries[id]<2)s.queue.push(id);renderQ()}return}
  if(a==='tback'){if(sess&&sess.res.length&&sess.i<sess.items.length){sess.early=sess.items.length;sess.i=sess.items.length;statBump(s=>s.early++);renderQ();window.scrollTo(0,0);return}sess=null;document.body.classList.remove("playing");$('#tPlay').hidden=true;$('#tSetup').hidden=false;renderSetup();return}
  if(a==='flip'){sess.flip=true;renderQ();return}
  if(a==='know'){answer(t.dataset.ok==='1');next();return}
