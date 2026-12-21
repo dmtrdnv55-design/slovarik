@@ -321,6 +321,10 @@ body.playing #tPlay .stage.m-cards,body.playing #tPlay .stage.m-choice{min-heigh
 .h0{background:var(--line)}.h1{background:light-dark(#c9d2ff,#26306e)}.h2{background:light-dark(#8fa1ff,#3a4bc0)}.h3{background:light-dark(#5a73ff,#5d74ff)}.h4{background:var(--acc)}
 .hx{visibility:hidden}.hg i.ht{outline:2px solid var(--hi);outline-offset:0}
 .hl{display:flex;align-items:center;justify-content:flex-end;gap:3px;margin-top:8px;font-size:11px;color:var(--mute)}.hl i{width:11px;min-width:11px}.hl span{margin:0 4px}
+.tour{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}.tour h2{margin:6px 0 0}.tour p{margin:0;color:var(--mute);line-height:1.5;max-width:420px}.tour p b{color:var(--ink)}
+.tcat{line-height:0;margin-top:4px}.tic{width:64px;height:64px;display:grid;place-items:center;font-size:34px;background:var(--acc);color:#fff;border-radius:16px;margin-top:6px}
+.tdots{display:flex;gap:6px;margin:12px 0 4px}.tdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.tdots i.on{background:var(--acc);width:20px;border-radius:4px}
+.tour .btns{width:100%;flex-direction:column}.tour .btns button{width:100%;flex:none}
 #tSetup .scroll{flex-wrap:wrap;overflow:visible}
 #tSetup .btns{position:sticky;bottom:0;z-index:2;margin:10px -16px 0;padding:14px 16px max(16px,calc(10px + env(safe-area-inset-bottom)));background:linear-gradient(rgba(238,240,255,0),#eef0ff 22px)}
 #tPlay .stage>.btns.stuck{background:#fff;box-shadow:0 -2px 0 #e3e7fb,0 -10px 14px -10px rgba(20,20,31,.35)}
@@ -846,6 +850,21 @@ function openEdit(id){
  <div class="btns"><button class="b1" data-act="esave">Сохранить</button><button class="b2" data-act="close">Закрыть</button><button class="b3" data-act="edel">Удалить</button></div>`;
  $('#sheet').hidden=false;
 }
+/* ---------- обучалка для новичков: 4 коротких экрана при первом запуске ---------- */
+const TOUR=[
+ {t:'Мяу! Я Meowcabulary',p:'Помогаю учить английские слова так, чтобы они не забывались: показываю каждое слово тогда, когда ты начинаешь его забывать.',cat:1},
+ {t:'Добавь слова',p:'Впиши слово в поле сверху — перевод подтянется сам. Или возьми <b>готовый набор</b>: уровни A1–C1, неправильные глаголы.',ic:'＋'},
+ {t:'Учи по 10 минут в день',p:'<b>Изучить</b> — новые слова: сначала просто знакомство, без оценок.<br><b>Повторить</b> — слова, которые пора вспомнить. Чем лучше помнишь слово, тем реже оно возвращается: через день, 2, 4, неделю, месяц.',ic:'↻'},
+ {t:'Не потеряй слова',p:'<b>Войди по почте</b> — слова сохранятся в облаке и будут на всех устройствах.<br><b>Установи приложение</b> на экран «Домой» — тогда кот будет напоминать о повторении в 20:00.',ic:'☁'}
+];
+let tourI=0;
+function openTour(i){tourI=i||0;try{localStorage.setItem(LS+'.tour','1')}catch(e){}editId=null;renderTour();$('#sheet').hidden=false}
+function renderTour(){const s=TOUR[tourI],last=tourI===TOUR.length-1;
+ $('#sheetBody').innerHTML=`<div class="tour">${s.cat?`<div class="tcat">${CAT}</div>`:`<div class="tic" aria-hidden="true">${s.ic}</div>`}
+ <h2>${s.t}</h2><p>${s.p}</p>
+ <div class="tdots" aria-label="Шаг ${tourI+1} из ${TOUR.length}">${TOUR.map((x,k)=>`<i class="${k===tourI?'on':''}"></i>`).join('')}</div>
+ <div class="btns">${last?(linked()?'<button class="b1" data-act="tourend">Начать</button>':'<button class="b1" data-act="tourlogin">Войти по почте</button><button class="b2" data-act="tourend">Начать без входа</button>')
+  :`<button class="b1" data-act="tournext">Дальше</button><button class="b2" data-act="tourend">Пропустить</button>`}</div></div>`}
 function closeSheet(){$('#sheet').hidden=true;editId=null}
 function openSettings(){
  editId=null;
@@ -857,7 +876,7 @@ function openSettings(){
  <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div></details>`}
  <label class="swrow"><span>Звуки в тренировке<small>Тихие сигналы на ответы и итоги</small></span><input type="checkbox" role="switch" data-act="snd" id="sndChk"${sndOn?' checked':''}></label>
  <label class="swrow"><span>Делиться статистикой<small>Сколько раз открыто приложение, сколько тренировок и ответов, тип устройства — чтобы улучшать приложение. Сами слова не отправляются.</small></span><input type="checkbox" role="switch" data-act="statOn" id="statChk"${statOn?' checked':''}></label>
- <label class="l">Напоминания</label><p class="note" id="pMsg">Проверяю…</p><div class="btns" id="pBtns"></div><div class="btns" style="margin-top:14px"><button class="b2" data-act="close">Закрыть</button></div>`;
+ <label class="l">Напоминания</label><p class="note" id="pMsg">Проверяю…</p><div class="btns" id="pBtns"></div><div class="btns" style="margin-top:14px"><button class="b2" data-act="tour">Как пользоваться</button><button class="b2" data-act="close">Закрыть</button></div>`;
  $('#sheet').hidden=false;renderAcct();renderPush();
 }
 let acctStep=null;
@@ -1114,6 +1133,10 @@ document.addEventListener('click',e=>{
  if(a==='snd'){sndOn=t.checked;try{localStorage.setItem(LS+'.snd',sndOn?'1':'0')}catch(e){}sfx('ok');return}
  if(a==='syncnow'){if(!linked()||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
  if(a==='cfgsave'){saveSettings(t);return}
+ if(a==='tournext'){tourI++;renderTour();return}
+ if(a==='tourend'){closeSheet();return}
+ if(a==='tourlogin'){openSettings();setTimeout(()=>{const i=$('#sbEmail');i&&i.focus()},100);return}
+ if(a==='tour'){openTour(0);return}
  if(a==='sbsend'){acctSend(t);return}
  if(a==='sbverify'){acctVerify(t);return}
  if(a==='sbback'){acctStep=null;renderAcct();return}
@@ -1165,7 +1188,9 @@ if(canSpeak){try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e
  const unlock=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}};
  document.addEventListener('touchend',unlock,{once:true});document.addEventListener('click',unlock,{once:true});}
 
-statBump(s=>s.opens++);renderAll();setSync(linked()?'load':'none');acceptInvite().then(ok=>{if(!ok)pull()});
+statBump(s=>s.opens++);renderAll();setSync(linked()?'load':'none');
+const firstRun=!location.hash&&!Object.keys(words).length&&!linked()&&!localStorage.getItem(LS+'.tour');
+acceptInvite().then(ok=>{if(!ok)pull();if(firstRun&&!linked())openTour(0)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#presetsBox').addEventListener('toggle',e=>{if(e.target.open)loadPresets()});
 if(!Object.keys(words).length){$('#presetsBox').open=true;loadPresets()}
