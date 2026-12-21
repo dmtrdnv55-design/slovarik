@@ -343,10 +343,11 @@ body.playing #tPlay .stage.m-cards,body.playing #tPlay .stage.m-choice{min-heigh
 .dhead input.big{background:none!important;box-shadow:none!important;clip-path:none;padding:4px 0;font-size:24px}
 .stats>div.hot b,.stats>div.hot span{text-shadow:none}
 .stats span{white-space:nowrap}
+@media(max-width:360px){h1{font-size:20px!important}.brand{gap:6px}.mascot{width:36px!important;height:36px!important}}
 /* compact header on phones: more room for the content */
 @media(max-width:520px){
 .top{padding:calc(env(safe-area-inset-top) + 10px) 0 14px}
-.mascot{width:44px;height:44px;padding:3px}h1{font-size:26px}#sync.icon,#gear{width:36px;height:36px;min-height:36px}
+.mascot{width:44px;height:44px;padding:3px}h1{font-size:26px}.brand{min-width:0}h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sync.icon,#gear{width:36px;height:36px;min-height:36px}
 .stats{margin:10px 0 12px;gap:6px}.stats>div{padding:6px 7px 5px!important}.stats b{font-size:24px!important}.stats span{font-size:12px!important}
 .tabs{gap:8px}.tabs button{min-height:40px}.tabs{margin-bottom:10px}
 #add input{padding:11px 12px}#add button{min-height:44px}
@@ -442,7 +443,8 @@ function setSync(s){const el=$('#sync'),txt={ok:'Синхронизирован�
 /* storage: local copy + Google Sheet through Apps Script */
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let acctGen=0; // меняется при входе, выходе и смене словаря
+let acctGen=0,localRev=0; // localRev растёт при каждой правке слов на устройстве
+ // меняется при входе, выходе и смене словаря
 let cfg=load(LS+'.cfg',{}),outbox=load(LS+'.out',[]),flushing=false,flushAt=0,flushGen=0,ft=null,rt=null;
 async function api(action,data,c){if(!c&&sb&&sb.refresh)return sbApi(action,data);c=c||cfg;const ac=window.AbortController?new AbortController():null,tm=ac&&setTimeout(()=>ac.abort(),30000);let r;try{r=await fetch(c.url,{method:'POST',body:JSON.stringify(Object.assign({},data,{action,t:c.code})),signal:ac?ac.signal:undefined})}catch(e){throw{code:'net'}}finally{clearTimeout(tm)}if(!r.ok)throw{code:'net'};const j=await r.json();if(j.error)throw{code:j.error,message:j.message};return j}
 /* ---------- аккаунт: вход по почте, слова в базе Supabase ---------- */
@@ -515,7 +517,7 @@ async function sbVerify(email,code){
 /* перед выходом: отправить всё, что ещё не в облаке. Возвращает, сколько осталось неотправленным */
 async function sbSaveAll(){
  if(outbox.length){flushGen++;flushing=false;try{await flush()}catch(e){}}
- const hOk=await histSend();try{await statSend(true)}catch(e){}try{await evSend()}catch(e){}
+ clearTimeout(histT);const hOk=await histSend();try{await statSend(true)}catch(e){}try{await evSend()}catch(e){}
  return outbox.length+(hOk?0:Object.keys(histDirty).length)}
 async function sbLogout(force){
  if(!force){const left=await sbSaveAll();if(left)throw{code:'unsaved',n:left}}
@@ -529,7 +531,7 @@ function resetAccountData(){acctGen++;flushGen++;flushing=false;clearTimeout(ft)
  words={};persist();outbox=[];store(LS+'.out',outbox);
  hist={};histCloud={};histDirty={};store(LS+'.hist',hist);store(LS+'.histc',histCloud);store(LS+'.histd',histDirty);
  statDays={};store(LS+'.stat',statDays);evQ=[];store(LS+'.ev',evQ)}
-function queue(op){if(op.a==='put'&&op.w)op.w.mt=Date.now();outbox.push(op);store(LS+'.out',outbox);flushSoon()}
+function queue(op){localRev++;if(op.a==='put'&&op.w)op.w.mt=Date.now();outbox.push(op);store(LS+'.out',outbox);flushSoon()}
 function put(w){persist();queue({a:'put',w})}
 function save(w){words[w.id]=w;put(w);renderAll()}
 function remove(id){delete words[id];persist();queue({a:'del',id});renderAll()}
@@ -574,22 +576,27 @@ async function acceptInvite(){
  catch(e){toast(e.code==='auth'?'Код из ссылки не подошёл — спроси того, кто тебя пригласил':'Не получилось подключиться — проверь интернет и открой ссылку ещё раз');setSync(linked()?'load':'none');return false}
 }
 /* ---------- статистика использования для доработок: только счётчики за день, без слов ---------- */
-const APP_VER='2026-12-22c';
+const APP_VER='2026-12-23';
 let statOn=true;try{statOn=localStorage.getItem(LS+'.statOn')!=='0'}catch(e){}
 let hist=load(LS+'.hist',{});
 function histBump(){const d=today();hist[d]=(hist[d]||0)+1;store(LS+'.hist',hist);if(sb&&sb.refresh){histDirty[d]=1;store(LS+'.histd',histDirty);clearTimeout(histT);histT=setTimeout(histSend,4000)}}
 /* календарь в облаке: у каждого устройства своя строчка на день, в календаре они складываются */
-let histCloud=load(LS+'.histc',{}),histDirty=load(LS+'.histd',{}),histT=null,histBusy=false;
+let histCloud=load(LS+'.histc',{}),histDirty=load(LS+'.histd',{}),histT=null,histP=null;
 // уже вошедшим по почте до этой версии: один раз выгрузить календарь устройства в облако
 if(sb&&sb.refresh&&!localStorage.getItem(LS+'.histmig')){Object.keys(hist).forEach(d=>{histDirty[d]=1});store(LS+'.histd',histDirty);try{localStorage.setItem(LS+'.histmig','1')}catch(e){}}
 const myDev=()=>{try{let d=localStorage.getItem(LS+'.dev');if(!d){d=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);localStorage.setItem(LS+'.dev',d)}return d}catch(e){return 'nostore'}};
 function histView(){const H=Object.assign({},histCloud);Object.keys(hist).forEach(d=>{H[d]=(H[d]||0)+hist[d]});return H}
+/* отправка календаря; если уже идёт — дождаться её и дослать то, что добавилось. true = всё в облаке */
 async function histSend(){
- if(!(sb&&sb.refresh)||histBusy)return true;const ds=Object.keys(histDirty);if(!ds.length)return true;histBusy=true;
+ while(histP){try{await histP}catch(e){}}
+ if(!(sb&&sb.refresh))return true;if(!Object.keys(histDirty).length)return true;
+ histP=histSendOnce();try{return await histP}finally{histP=null}}
+async function histSendOnce(){
+ const ds=Object.keys(histDirty);
  const rows=ds.map(d=>({d,device:myDev(),n:hist[d]||0})),ag=acctGen;let ok=false;
  try{await sbReq('/rest/v1/activity?on_conflict=user_id,d,device',{method:'POST',headers:{prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
   if(ag===acctGen)rows.forEach(r=>{if((hist[r.d]||0)===r.n)delete histDirty[r.d]});store(LS+'.histd',histDirty);ok=true}catch(e){}
- histBusy=false;return ok&&!Object.keys(histDirty).length}
+ return ok&&!Object.keys(histDirty).length}
 async function histPull(){
  if(!(sb&&sb.refresh))return;const from=new Date();from.setDate(from.getDate()-200);
  const ag=acctGen,r=await sbReq('/rest/v1/activity?select=d,device,n&order=d.asc&limit=5000&d=gte.'+from.toISOString().slice(0,10));if(ag!==acctGen)return;
@@ -612,12 +619,14 @@ async function statSend(force){
  try{await api('stat',{days});ds.forEach((s,i)=>{if(s.dirty===marks[i])delete s.dirty});Object.keys(statDays).forEach(d=>{if(d<t&&!statDays[d].dirty)delete statDays[d]});store(LS+'.stat',statDays)}catch(e){}
  statSending=false;
 }
-async function pull(){
+async function pull(tries){
  if(!linked()){setSync('none');return}
- const ag=acctGen;
+ const ag=acctGen,rv=localRev;
  try{
   const j=await api('list');
   if(ag!==acctGen)return; // пока ждали ответ, аккаунт сменился — это чужие слова
+  // пока ждали, на устройстве что-то изменилось (и, может, уже сохранилось) — этот список устарел
+  if(rv!==localRev){if((tries||0)<3)return pull((tries||0)+1);flush();return}
   const m={};(j.words||[]).forEach(w=>{if(w&&w.id)m[w.id]=w});
   const S=sb&&sb.refresh?sb:cfg;if(!S.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});S.synced=true;if(S===sb)sbStore();else store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
   outbox.forEach(o=>{if(o.a==='put'){const c=m[o.w.id];if(!c||(+o.w.mt||0)>=(+c.mt||0))m[o.w.id]=o.w}else delete m[o.id]});
@@ -674,7 +683,7 @@ function heatHtml(){
  <div class="adds"><div><b>${cur}</b><span>${plural(cur,'день','дня','дней')} подряд</span></div><div><b>${best}</b><span>лучшая серия</span></div><div><b>${days.length}</b><span>${plural(days.length,'день','дня','дней')} с занятиями</span></div></div>
  <div class="heat"><div class="hm">${months}</div><div class="hwrap"><div class="hd"><span>пн</span><span></span><span>ср</span><span></span><span>пт</span><span></span><span></span></div><div class="hg" style="--w:${WEEKS}">${cells}</div></div>
  <div class="hl"><span>меньше</span><i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span>больше</span></div></div>
- <p class="note">${tot?`Всего пройдено ${tot} ${plural(tot,'слово','слова','слов')}. `:''}Клетка — день, цвет — сколько слов прошёл в тренировках. Считается на этом устройстве.</p></section>`;
+ <p class="note">${tot?`Всего пройдено ${tot} ${plural(tot,'слово','слова','слов')}. `:''}Клетка — день, цвет — сколько слов прошёл в тренировках. ${sb&&sb.refresh?'Складываются занятия со всех твоих устройств.':'Считается на этом устройстве — войди по почте, чтобы история не потерялась.'}</p></section>`;
 }
 /* выбор набора: список существующих + «Новый набор…» (чтобы не плодить наборы опечатками) */
 function setPicker(id,cur){cur=cur||'';const names=setsList().map(([n])=>n).filter(n=>n!=='Общий');if(cur&&cur!=='Общий'&&!names.includes(cur))names.push(cur);
@@ -739,7 +748,7 @@ function renderList(){
  $('#lTitle').textContent=q?'Поиск':fset==='*'?'Все слова':fset;
  {const sa=$('#setActs'),nw=q?0:arr.filter(isNew).length,rev=q?0:arr.filter(isRev).length;sa.hidden=!(nw||rev);
   sa.innerHTML=(nw?`<button class="b1" data-act="quick" data-kind="new" data-set="${esc(fset)}">Изучить ${nw} ▸</button>`:'')+(rev?`<button class="${nw?'b2':'b1'}" data-act="quick" data-kind="rev" data-set="${esc(fset)}">Повторить ${rev} ▸</button>`:'')}
- $('#lCount').textContent=arr.length?`${arr.length} слов`:'';
+ $('#lCount').textContent=arr.length?`${arr.length} ${plural(arr.length,'слово','слова','слов')}`:'';
  $('#list').innerHTML=arr.slice(0,limit).map(wordRow).join('');
  $('#list').hidden=!arr.length;
  const more=$('#moreBtn'),left=arr.length-limit;more.hidden=left<=0;if(left>0)more.textContent=`Показать ещё ${Math.min(50,left)} из ${left}`;
@@ -806,12 +815,12 @@ function renderPresets(){
  const have=new Set(Object.values(words).map(w=>norm(w.w)));
  let grp='';
  $('#presets').innerHTML=(PRESETS.sets||[]).map((p,i)=>{const g=(String(p.name).match(/\b(A1|A2|B1|B2|C1|C2)\b/)||[])[1]||'';const head=g&&g!==grp?`<p class="pgh">Уровень ${g}</p>`:'';grp=g||grp;const total=p.words.length,got=p.words.filter(x=>have.has(norm(x[0]))).length,left=total-got;
-  return head+`<div class="preset"><div><b>${esc(p.name)}</b><span>${esc(p.desc||'')} · ${total} слов${got?` · уже есть ${got}`:''}</span></div><button data-act="popen" data-i="${i}"${left?'':' disabled'}>${left?'Выбрать':'Всё есть'}</button></div>`}).join('');
+  return head+`<div class="preset"><div><b>${esc(p.name)}</b><span>${esc(p.desc||'')} · ${total} ${plural(total,'слово','слова','слов')}${got?` · уже есть ${got}`:''}</span></div><button data-act="popen" data-i="${i}"${left?'':' disabled'}>${left?'Выбрать':'Всё есть'}</button></div>`}).join('');
 }
 function openPreset(i){
  const p=PRESETS.sets[i];if(!p)return;editId=null;
  const have=new Set(Object.values(words).map(w=>norm(w.w)));
- $('#sheetBody').innerHTML=`<h2>${esc(p.name)}</h2><p class="note">${esc(p.desc||'')} · ${p.words.length} слов. Сними галочки со слов, которые не нужны. Слова, которые уже есть в словаре, неактивны.</p>
+ $('#sheetBody').innerHTML=`<h2>${esc(p.name)}</h2><p class="note">${esc(p.desc||'')} · ${p.words.length} ${plural(p.words.length,'слово','слова','слов')}. Сними галочки со слов, которые не нужны. Слова, которые уже есть в словаре, неактивны.</p>
  <div class="pbtns"><button class="b2" data-act="pall" style="flex:1">Выбрать все</button><button class="b2" data-act="pnone" style="flex:1">Снять все</button></div>
  <ul class="plist">${p.words.map((x,k)=>{const had=have.has(norm(x[0]));return `<li><label class="${had?'had':''}"><input type="checkbox" class="pc" data-k="${k}"${had?' disabled':' checked'}><div><b>${esc(x[0])}</b><span>${esc(x[1])}${x[3]?` · ${esc(x[3])}`:''}${had?' · уже есть':''}</span></div></label></li>`}).join('')}</ul>
  <div class="pfoot"><button class="b1" id="paddBtn" data-act="padd" data-i="${i}"></button><button class="b2" data-act="close">Отмена</button></div>`;
@@ -821,9 +830,9 @@ function countPicked(){const n=document.querySelectorAll('#sheetBody .pc:checked
 function addPreset(i,keys){step('first_preset');
  const p=PRESETS.sets[i];if(!p)return;
  const have=new Set(Object.values(words).map(w=>norm(w.w)));let n=0;const t=Date.now();
- p.words.forEach((x,k)=>{if(keys&&!keys.has(k))return;if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:x[4]||'',exRu:x[5]||'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k,mt:t};words[w.id]=w;outbox.push({a:'put',w});n++});
+ p.words.forEach((x,k)=>{if(keys&&!keys.has(k))return;if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:x[4]||'',exRu:x[5]||'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k,mt:t};words[w.id]=w;outbox.push({a:'put',w});n++});localRev++;
  persist();store(LS+'.out',outbox);flushSoon();renderAll();
- toast(n?`Добавлено ${n} слов в «${p.name}»`:'Все выбранные слова уже есть');
+ toast(n?`Добавлено ${n} ${plural(n,'слово','слова','слов')} в «${p.name}»`:'Все выбранные слова уже есть');
 }
 
 /* lookup */
@@ -888,9 +897,9 @@ function openEdit(id){
 /* ---------- обучалка для новичков: 4 коротких экрана при первом запуске ---------- */
 const TOUR=[
  {t:'Мяу! Я Мурфи',p:'Кот из Meowcabulary. Помогаю учить английские слова так, чтобы они не забывались: показываю каждое слово тогда, когда ты начинаешь его забывать.',cat:1},
- {t:'Добавь слова',p:'Впиши слово в поле сверху — перевод подтянется сам. Или возьми <b>готовый набор</b>: уровни A1–C1, неправильные глаголы.',ic:'＋'},
+ {t:'Добавь слова',p:'Впиши слово в поле сверху — после входа по почте перевод подтянется сам. Или возьми <b>готовый набор</b>: уровни A1–C1, неправильные глаголы.',ic:'＋'},
  {t:'Учи по 10 минут в день',p:'<b>Изучить</b> — новые слова: сначала просто знакомство, без оценок.<br><b>Повторить</b> — слова, которые пора вспомнить. Чем лучше помнишь слово, тем реже оно возвращается: через день, 2, 4, неделю, месяц.',ic:'↻'},
- {t:'Не потеряй слова',p:'<b>Войди по почте</b> — слова сохранятся в облаке и будут на всех устройствах.<br><b>Установи приложение</b> на экран «Домой» — тогда я буду напоминать о повторении в 20:00.',ic:'☁'}
+ {t:'Не потеряй слова',p:'<b>Войди по почте</b> — слова сохранятся в облаке и будут на всех устройствах.<br><b>Установи приложение</b> на экран «Домой» и включи напоминания в ⚙ — тогда я буду напоминать о повторении в 20:00.',ic:'☁'}
 ];
 let tourI=0;
 function openTour(i){tourI=i||0;step(i?'tour_replay':'tour_shown');try{localStorage.setItem(LS+'.tour','1')}catch(e){}editId=null;renderTour();$('#sheet').hidden=false}
@@ -1038,11 +1047,11 @@ function renderSetup(){
  if(tmode==='gap'){const all=Object.values(words).filter(w=>tset==='*'||setOf(w)===tset).length;
   msg=!all?'Сначала добавь слова на вкладке «Слова».':!pool.length?'Пока нет слов с подходящими примерами. Открой набор на вкладке «Слова» и нажми «Дополнить» — примеры подтянутся из словаря.':`Слов с примерами: ${pool.length} из ${all}. `+dueMsg(pool)+(pool.length<all?' Больше примеров — кнопка «Дополнить» в наборе.':'')}
  if(tmode==='listen'&&!canSpeak)msg='Этот браузер не умеет произносить слова.';
- const ok=pool.length>=need&&!(tmode==='listen'&&!canSpeak);
+ const ok=pool.length>=need&&!(tmode==='listen'&&!canSpeak),nwN=pool.filter(isNew).length,learnNow=!pool.some(isRev)&&nwN>0,ln=Math.min(LEARN_N,nwN);
  $('#tSetup').innerHTML=`<h2>Режим</h2><div class="modes">${MODES.map(m=>`<button class="mode${m.id===tmode?' on':''}" data-act="mode" data-mode="${m.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${m.i}</svg><b>${m.n}</b><span>${m.d}</span></button>`).join('')}</div>
  ${tmode==='cards'||tmode==='choice'?`<h2>Направление</h2><div class="scroll" style="margin:10px 0 14px">${[['en','EN → RU'],['ru','RU → EN'],['mix','Вперемешку']].map(([d,n])=>`<button class="chip${tdir===d?' on':''}" data-act="dir" data-dir="${d}">${n}</button>`).join('')}</div>`:''}
  ${setsList().length>1?`<h2>Набор</h2><div class="scroll" style="margin:10px 0 14px">${chipsHtml(tset,'tsetf')}</div>`:''}
- <p class="note">${esc(msg)}</p><div class="btns"><button class="b1" data-act="start"${ok?'':' disabled style="opacity:.5"'}>Начать</button></div>`;
+ <p class="note">${esc(msg)}</p><div class="btns"><button class="b1" data-act="start"${ok?'':' disabled style="opacity:.5"'}>${ok&&learnNow?`Познакомиться с ${ln} ${plural(ln,'словом','словами','словами')}`:'Начать'}</button></div>`;
 }
 function start(ids){step('first_training');
  statBump(s=>{s.trains++;s.modes[tmode]=(s.modes[tmode]||0)+1});
@@ -1087,7 +1096,7 @@ function setLv(id,lv){const w=words[id];if(!w)return;const c={...w,lv,due:addDay
 function learnNext(){
  const s=sess;s.ans=null;s.opts=null;s.pick=null;
  if(s.phase==='intro'){s.i++;if(s.i<s.items.length)return renderQ();
-  if(s.keep.length&&Object.keys(words).length>=4){s.phase='check';s.queue=shuffle(s.keep);s.j=0;return renderQ()}
+  if(s.keep.length&&Object.keys(words).length>=4){s.checked=true;s.phase='check';s.queue=shuffle(s.keep);s.j=0;return renderQ()}
   s.keep.forEach(id=>{if(!s.got[id]){s.got[id]=1;setLv(id,1)}});s.phase='done';return renderQ()}
  if(s.phase==='check'){s.j++;if(s.j<s.queue.length)return renderQ();s.phase='done';return renderQ()}
 }
@@ -1098,7 +1107,7 @@ function renderLearn(){
   const kn=s.known.length,got=Object.keys(s.got).length,miss=s.keep.filter(id=>!s.got[id]).map(id=>words[id]).filter(Boolean),seen=kn+s.keep.length;
   const more=Object.values(words).filter(w=>(tset==='*'||setOf(w)===tset)&&isNew(w)).length;
   el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big" style="font-size:28px">${seen?`Новых слов: ${seen}`:'Мур!'}</div>
-  ${got?`<p class="ex">Запомнил ${got} — завтра повторим.</p>`:''}${kn?`<p class="ex">Уже знал ${kn} — вернутся через пару дней для проверки.</p>`:''}
+  ${got?(s.checked?`<p class="ex">Запомнил ${got} — завтра повторим.</p>`:`<p class="ex">Познакомились с ${got} ${plural(got,'словом','словами','словами')}. Завтра проверим.</p>`):''}${kn?`<p class="ex">Уже знал ${kn} — вернутся через пару дней для проверки.</p>`:''}
   ${miss.length?`<p class="ex">Ещё не улеглись — вернутся в следующем знакомстве:</p><ul class="mist">${miss.map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
   <div class="btns" style="width:100%">${more?`<button class="b1" data-act="quick" data-kind="new" data-set="${esc(tset||'*')}">Ещё ${Math.min(LEARN_N,more)} новых</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
   return;
@@ -1120,12 +1129,16 @@ function renderLearn(){
  checkStuck();
  if(intro&&canSpeak&&!s.said?.[id]){(s.said=s.said||{})[id]=1;say(w.w)}
 }
+/* после ошибки слово опускается на 2 уровня: с 0–2 оно снова в «Изучить», выше — в «Повторить» на сегодня */
+function wrongWhere(wrong){const ws=[...new Set(wrong.map(r=>r.id))].map(id=>words[id]).filter(Boolean),toNew=ws.filter(isNew).length,toRev=ws.length-toNew;
+ const parts=[];if(toRev)parts.push(`${toRev} — в «Повторить» на сегодня`);if(toNew)parts.push(`${toNew} — снова в «Изучить», познакомимся заново`);
+ return 'Слова с ошибками вернутся: '+parts.join(', ')+'.'}
 function renderQ(){
  if(sess&&sess.learn)return renderLearn();
  const el=$('#tPlay');
  if(sess.i>=sess.items.length){
   const right=sess.res.filter(r=>r.ok).length,wrong=sess.res.filter(r=>!r.ok);if(!sess.endSnd&&sess.res.length){sess.endSnd=1;statSend(true);sfx(wrong.length?'end':'perfect')}
-  el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big">${right} из ${sess.res.length}</div>${sess.early?`<p class="ex">Закончено досрочно: пройдено ${sess.res.length} из ${sess.early}. Остальные слова подождут следующей тренировки.</p>`:''}<p class="ex">${wrong.length?'Эти слова вернутся сегодня ещё раз:':'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
+  el.innerHTML=`<div class="card stage"><div style="line-height:0">${CAT}</div><div class="big">${right} из ${sess.res.length}</div>${sess.early?`<p class="ex">Закончено досрочно: пройдено ${sess.res.length} из ${sess.early}. Остальные слова подождут следующей тренировки.</p>`:''}<p class="ex">${wrong.length?wrongWhere(wrong):'Без единой ошибки!'}</p>${wrong.length?`<ul class="mist">${wrong.map(r=>words[r.id]).filter(Boolean).map(w=>`<li><b>${esc(w.w)}</b> — ${esc(w.tr)}</li>`).join('')}</ul>`:''}
   <div class="btns" style="width:100%">${wrong.length?`<button class="b1" data-act="retry">Повторить ошибки</button>`:''}<button class="b2" data-act="tback">К режимам</button></div></div>`;
   return;
  }
