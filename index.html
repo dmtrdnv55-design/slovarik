@@ -495,6 +495,7 @@ async function sbVerify(email,code){
 }
 async function sbLogout(){
  try{if(outbox.length)await flush()}catch(e){}
+ try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub){await sbApi('unsub',{endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}
  try{if(sb&&sb.access)await sbRaw('/auth/v1/logout',{method:'POST'},sb.access)}catch(e){}
  sb=null;try{localStorage.removeItem(LS+'.sb');localStorage.removeItem(LS+'.sbu')}catch(e){}
  words={};persist();outbox=[];store(LS+'.out',outbox);hist={};store(LS+'.hist',hist);
@@ -885,7 +886,6 @@ async function pushReg(){return (await navigator.serviceWorker.getRegistration()
 async function renderPush(){
  const m=$('#pMsg'),b=$('#pBtns');if(!m)return;b.innerHTML='';
  if(!linked()){m.textContent='Сначала войди по почте — напоминания приходят по твоим словам.';return}
- if(sb&&sb.refresh){m.textContent='Напоминания для входа по почте появятся совсем скоро.';return}
  if(!pushOk()){m.textContent=/iP(hone|ad|od)/.test(navigator.userAgent)&&!isStandalone()?'Открой Meowcabulary с иконки на экране «Домой»: из Safari уведомления не работают.':'Этот браузер не умеет уведомления. На iPhone нужен iOS 16.4 или новее и запуск с экрана «Домой».';return}
  if(Notification.permission==='denied'){m.textContent='Уведомления запрещены. Включи их: Настройки iPhone → Уведомления → Meowcabulary.';return}
  let sub=null;try{sub=await (await pushReg()).pushManager.getSubscription()}catch(e){}
