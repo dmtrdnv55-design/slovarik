@@ -535,7 +535,7 @@ async function flush(){
   if(g!==flushGen)return;
   outbox=outbox.slice(n);store(LS+'.out',outbox);
   flushing=false;if(outbox.length)flush();else setSync('ok');
- }catch(e){if(g!==flushGen)return;flushing=false;setSync(e.code==='auth'?'auth':'offline');rt=setTimeout(flush,30000)}
+ }catch(e){if(g!==flushGen)return;if(e.code!=='net')track('error','sync_save',e.code+' '+(e.status||'')+' '+(e.message||''));flushing=false;setSync(e.code==='auth'?'auth':'offline');rt=setTimeout(flush,30000)}
 }
 /* ---------- подключение: адрес скрипта вшит, человеку нужен только код ---------- */
 const DEFAULT_URL='https://script.google.com/macros/s/AKfycbyNDV_BqX4u1jRzSQjFqHqPzMYhrWAZ9qXbbxdscfNU0xx4BBSXcE7MV246QCqPnJg0FA/exec';
@@ -561,7 +561,7 @@ async function acceptInvite(){
  catch(e){toast(e.code==='auth'?'Код из ссылки не подошёл — спроси того, кто тебя пригласил':'Не получилось подключиться — проверь интернет и открой ссылку ещё раз');setSync(linked()?'load':'none');return false}
 }
 /* ---------- статистика использования для доработок: только счётчики за день, без слов ---------- */
-const APP_VER='2026-12-16';
+const APP_VER='2026-12-22';
 let statOn=true;try{statOn=localStorage.getItem(LS+'.statOn')!=='0'}catch(e){}
 let hist=load(LS+'.hist',{});
 function histBump(){const d=today();hist[d]=(hist[d]||0)+1;store(LS+'.hist',hist)}
@@ -588,9 +588,9 @@ async function pull(){
   const m={};(j.words||[]).forEach(w=>{if(w&&w.id)m[w.id]=w});
   const S=sb&&sb.refresh?sb:cfg;if(!S.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});S.synced=true;if(S===sb)sbStore();else store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
   outbox.forEach(o=>{if(o.a==='put')m[o.w.id]=o.w;else delete m[o.id]});
-  words=m;persist();try{renderAll()}catch(e){}
+  words=m;persist();try{renderAll()}catch(e){track('error','render',e&&e.message)}
   if(sb&&sb.refresh&&'serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(s=>{if(s&&sb&&sb.pushEp!==s.endpoint)pushMove(s)}).catch(()=>{});if(flushing&&Date.now()-flushAt<45000)setSync('saving');flush();statSend();
- }catch(e){setSync(e.code==='auth'?'auth':'offline')}
+ }catch(e){if(e.code!=='net')track('error','sync_load',e.code+' '+(e.status||'')+' '+(e.message||''));setSync(e.code==='auth'?'auth':'offline')}
 }
 
 /* header + list */
@@ -785,7 +785,7 @@ function openPreset(i){
  $('#sheet').hidden=false;$('#sheetBody').scrollTop=0;countPicked();
 }
 function countPicked(){const n=document.querySelectorAll('#sheetBody .pc:checked').length,b=$('#paddBtn');if(!b)return;b.textContent=n?`Добавить ${n}`:'Ничего не выбрано';b.disabled=!n;b.style.opacity=n?'':'.5'}
-function addPreset(i,keys){
+function addPreset(i,keys){step('first_preset');
  const p=PRESETS.sets[i];if(!p)return;
  const have=new Set(Object.values(words).map(w=>norm(w.w)));let n=0;const t=Date.now();
  p.words.forEach((x,k)=>{if(keys&&!keys.has(k))return;if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:x[4]||'',exRu:x[5]||'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k};words[w.id]=w;outbox.push({a:'put',w});n++});
@@ -817,10 +817,12 @@ async function lookup(q){
   draft.w=String(r.word||q).trim();draft.ipa=String(r.ipa||'');draft.pos=String(r.pos||'');draft.forms=String(r.forms||'');
   draft.opts=Array.isArray(r.translations)?r.translations.map(String).filter(Boolean).slice(0,8):[];
   draft.ex=String(r.example||'');draft.exRu=String(r.example_ru||'');draft.exSrc=r.exampleSource==='mw';
+  if(r.source&&r.source!=='yandex')track('step','translate_'+r.source,'',1);
   if(r.source==='google')draft.note='В Яндекс.Словаре не нашлось — перевод из Google Переводчика.';
   const dup=Object.values(words).find(w=>norm(w.w)===norm(draft.w));
   if(dup)draft.note=`Это слово уже есть в словаре: ${dup.tr}`;
  }catch(e){
+  if(e&&e.code!=='net')track('error','translate',e&&e.code);else step('translate_offline','',1);
   if(!draft)return;
   draft.note={nokey:'Ключ Яндекс.Словаря не подошёл — проверь его в скрипте.',auth:'Неверный код доступа — проверь подключение.',notfound:'Не нашёл перевод — впиши его сам.'}[e&&e.code]||'Нет связи со словарём — впиши перевод сам или попробуй позже.';
  }
@@ -858,7 +860,7 @@ const TOUR=[
  {t:'Не потеряй слова',p:'<b>Войди по почте</b> — слова сохранятся в облаке и будут на всех устройствах.<br><b>Установи приложение</b> на экран «Домой» — тогда я буду напоминать о повторении в 20:00.',ic:'☁'}
 ];
 let tourI=0;
-function openTour(i){tourI=i||0;try{localStorage.setItem(LS+'.tour','1')}catch(e){}editId=null;renderTour();$('#sheet').hidden=false}
+function openTour(i){tourI=i||0;step(i?'tour_replay':'tour_shown');try{localStorage.setItem(LS+'.tour','1')}catch(e){}editId=null;renderTour();$('#sheet').hidden=false}
 function renderTour(){const s=TOUR[tourI],last=tourI===TOUR.length-1;
  $('#sheetBody').innerHTML=`<div class="tour">${s.cat?`<div class="tcat">${CAT}</div>`:`<div class="tic" aria-hidden="true">${s.ic}</div>`}
  <h2>${s.t}</h2><p>${s.p}</p>
@@ -890,16 +892,16 @@ function renderAcct(msg){const el=$('#acct');if(!el)return;
   <label class="l" for="sbEmail">Почта</label><input id="sbEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="name@example.com">
   <p class="note" id="sbMsg">${esc(msg||'')}</p><div class="btns"><button class="b1" data-act="sbsend">Получить код</button></div>`;
 }
-async function acctSend(btn){const email=($('#sbEmail').value||'').trim().toLowerCase(),m=$('#sbMsg');
+async function acctSend(btn){step('login_email_typed');const email=($('#sbEmail').value||'').trim().toLowerCase(),m=$('#sbMsg');
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.textContent='Проверь почту — кажется, в ней опечатка.';return}
  btn.disabled=true;m.textContent='Отправляю…';
- try{await sbSendCode(email);acctStep={email};renderAcct()}
- catch(e){btn.disabled=false;m.textContent=e.code==='limit'?'Слишком много писем подряд. Подожди минуту и попробуй ещё раз.':e.code==='net'?'Нет связи. Проверь интернет.':'Не получилось отправить письмо: '+(e.message||e.code)}}
+ try{await sbSendCode(email);acctStep={email};step('login_code_sent');track('step','login_code_sent_any','',1);renderAcct()}
+ catch(e){track('error','login_send',e.code+' '+(e.status||'')+' '+(e.message||''));btn.disabled=false;m.textContent=e.code==='limit'?'Слишком много писем подряд. Подожди минуту и попробуй ещё раз.':e.code==='net'?'Нет связи. Проверь интернет.':'Не получилось отправить письмо: '+(e.message||e.code)}}
 async function acctVerify(btn){const code=($('#sbCode').value||'').replace(/\s/g,''),m=$('#sbMsg');
  if(!/^\d{6,10}$/.test(code)){m.textContent='Впиши код из письма — только цифры.';return}
  btn.disabled=true;m.textContent='Проверяю…';
- try{await sbVerify(acctStep.email,code);acctStep=null;renderAll();closeSheet();setSync('load');toast('Мяу! Ты вошёл');await pull()}
- catch(e){btn.disabled=false;m.textContent=e.code==='net'?'Нет связи. Проверь интернет.':'Код не подошёл или устарел. Проверь его или запроси новый.'}}
+ try{await sbVerify(acctStep.email,code);step('login_ok');acctStep=null;renderAll();closeSheet();setSync('load');toast('Мяу! Ты вошёл');await pull()}
+ catch(e){track('step','login_code_wrong',e.code,1);btn.disabled=false;m.textContent=e.code==='net'?'Нет связи. Проверь интернет.':'Код не подошёл или устарел. Проверь его или запроси новый.'}}
 async function saveSettings(btn){
  const url=$('#cUrl').value.trim(),code=$('#cCode').value.trim(),msg=$('#cMsg');
  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){msg.textContent='Нужен адрес веб-приложения Apps Script, он начинается с https://script.google.com/ и заканчивается на /exec';return}
@@ -912,6 +914,27 @@ async function saveSettings(btn){
 /* reminders (web push) */
 const VAPID_PUBLIC='BIqObDLQPXibaA8B1Z_f9CJKGyd_FdNW0ek8iOvhHmfFrR05GP5QR-GOJM-Hj32fua1THfPPkG8RWZ9K2ONFgjc';
 const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+/* ---------- журнал ошибок и воронка (Supabase, таблица events): без слов и личных данных ---------- */
+const PLAT=(()=>{const ua=navigator.userAgent;return /iPhone|iPod/.test(ua)?'iphone':(/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?'ipad':/Android/.test(ua)?'android':'computer'})();
+let evQ=load(LS+'.ev',[]),evSteps=load(LS+'.steps',{}),evSeen={},evT=null,evBusy=false;
+const evDev=(()=>{try{let d=localStorage.getItem(LS+'.dev');if(!d){d=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);localStorage.setItem(LS+'.dev',d)}return d}catch(e){return 'nostore'}})();
+function track(kind,name,detail,repeat){try{
+ if(!statOn)return;
+ detail=String(detail==null?'':detail).slice(0,500);
+ if(kind==='step'&&!repeat){if(evSteps[name])return;evSteps[name]=1;store(LS+'.steps',evSteps)}
+ if(kind==='error'){const k=name+'|'+detail;if(evSeen[k])return;evSeen[k]=1}
+ evQ.push({at:new Date().toISOString(),kind,name:String(name).slice(0,60),detail,device:evDev,ver:APP_VER,plat:PLAT+(isStandalone()?'+app':'')});
+ if(evQ.length>60)evQ=evQ.slice(-60);store(LS+'.ev',evQ);clearTimeout(evT);evT=setTimeout(evSend,1500);
+}catch(e){}}
+const step=(name,detail)=>track('step',name,detail);
+async function evSend(){if(evBusy||!evQ.length||navigator.onLine===false)return;evBusy=true;const batch=evQ.slice(0,30);
+ try{let tok;if(sb&&sb.refresh){try{tok=await sbToken()}catch(e){}}
+  await sbRaw('/rest/v1/events',{method:'POST',headers:{prefer:'return=minimal'},body:JSON.stringify(batch)},tok);
+  evQ=evQ.slice(batch.length);store(LS+'.ev',evQ)}
+ catch(e){if(e.code==='bad'){evQ=evQ.slice(batch.length);store(LS+'.ev',evQ)}}
+ evBusy=false;if(evQ.length)evT=setTimeout(evSend,5000)}
+window.addEventListener('error',e=>track('error','js',(e.message||'')+' @'+(e.lineno||'')+':'+(e.colno||'')));
+window.addEventListener('unhandledrejection',e=>{const r=e.reason;track('error','promise',r&&(r.message||r.code)?(r.code?r.code+' ':'')+(r.message||''):String(r))});
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 async function pushReg(){return (await navigator.serviceWorker.getRegistration())||navigator.serviceWorker.register('sw.js')}
 async function renderPush(){
@@ -938,8 +961,8 @@ async function pushOn(btn){
   const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
   await api('sub',{sub:sub.toJSON()});
   if(sb&&sb.refresh){sb.pushEp=sub.endpoint;sbStore()}
-  toast('Мяу! Напоминания включены');renderStats();renderPush();
- }catch(e){btn.disabled=false;m.textContent=e&&e.code==='action'?'Скрипт ещё старый: обнови его в Apps Script (новая версия развёртывания).':'Не получилось включить: '+(e&&(e.message||e.code)||e)}
+  step('push_on');toast('Мяу! Напоминания включены');renderStats();renderPush();
+ }catch(e){track('error','push_on',e&&(e.message||e.code)||String(e));btn.disabled=false;m.textContent=e&&e.code==='action'?'Скрипт ещё старый: обнови его в Apps Script (новая версия развёртывания).':'Не получилось включить: '+(e&&(e.message||e.code)||e)}
 }
 async function pushOff(btn){
  btn.disabled=true;
@@ -988,7 +1011,7 @@ function renderSetup(){
  ${setsList().length>1?`<h2>Набор</h2><div class="scroll" style="margin:10px 0 14px">${chipsHtml(tset,'tsetf')}</div>`:''}
  <p class="note">${esc(msg)}</p><div class="btns"><button class="b1" data-act="start"${ok?'':' disabled style="opacity:.5"'}>Начать</button></div>`;
 }
-function start(ids){
+function start(ids){step('first_training');
  statBump(s=>{s.trains++;s.modes[tmode]=(s.modes[tmode]||0)+1});
  let items;
  if(ids)items=ids;
@@ -1021,7 +1044,7 @@ const NEXT_FORM=`<form class="ansf" id="ansf" autocomplete="off"><input id="ans"
 const overBtn=()=>!sess.ans.ok&&sess.typed&&sess.prev?`<button class="b2" data-act="override" style="min-height:34px;padding:0 14px;font-size:14px">Засчитать — я был прав</button>`:'';
 /* ---------- «Знакомство»: новые слова сначала показываем, потом мягко проверяем ---------- */
 const LEARN_N=10;
-function startLearn(ids){
+function startLearn(ids){step('first_learn');
  statBump(s=>{s.trains++;s.modes.learn=(s.modes.learn||0)+1});
  document.body.classList.add("playing");
  sess={learn:true,phase:'intro',items:ids,i:0,known:[],keep:[],queue:[],j:0,tries:{},got:{},res:[],ans:null};
@@ -1124,7 +1147,7 @@ document.addEventListener('click',e=>{
  if(a==='newsetok'){const n=$('#nsName').value.replace(/\s+/g,' ').trim();if(!n){$('#nsMsg').textContent='Впиши название';return}newSet=n;lastSet=n;try{localStorage.setItem(LS+'.set',n)}catch(e){}closeSheet();openSet(n);$('#q').focus();return}
  if(a==='edit'){openEdit(t.dataset.id);return}
  if(a==='chip'){t.classList.toggle('on');return}
- if(a==='dsave'){saveDraft();return}
+ if(a==='dsave'){step('first_word');saveDraft();return}
  if(a==='dcancel'){draft=null;renderDraft();$('#q').value='';return}
  if(a==='close'){closeSheet();return}
  if(a==='settings'){openSettings();return}
@@ -1134,8 +1157,8 @@ document.addEventListener('click',e=>{
  if(a==='syncnow'){if(!linked()||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
  if(a==='cfgsave'){saveSettings(t);return}
  if(a==='tournext'){tourI++;renderTour();return}
- if(a==='tourend'){closeSheet();return}
- if(a==='tourlogin'){openSettings();setTimeout(()=>{const i=$('#sbEmail');i&&i.focus()},100);return}
+ if(a==='tourend'){step(tourI===TOUR.length-1?'tour_done_guest':'tour_skip','шаг '+(tourI+1));closeSheet();return}
+ if(a==='tourlogin'){step('tour_login');openSettings();setTimeout(()=>{const i=$('#sbEmail');i&&i.focus()},100);return}
  if(a==='tour'){openTour(0);return}
  if(a==='sbsend'){acctSend(t);return}
  if(a==='sbverify'){acctVerify(t);return}
@@ -1188,9 +1211,9 @@ if(canSpeak){try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e
  const unlock=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}};
  document.addEventListener('touchend',unlock,{once:true});document.addEventListener('click',unlock,{once:true});}
 
-statBump(s=>s.opens++);renderAll();setSync(linked()?'load':'none');
+step('app_opened');if(isStandalone())step('installed');statBump(s=>s.opens++);renderAll();setSync(linked()?'load':'none');
 const firstRun=!location.hash&&!Object.keys(words).length&&!linked()&&!localStorage.getItem(LS+'.tour');
-acceptInvite().then(ok=>{if(!ok)pull();if(firstRun&&!linked())openTour(0)});
+setTimeout(evSend,3000);acceptInvite().then(ok=>{if(!ok)pull();if(firstRun&&!linked())openTour(0)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#presetsBox').addEventListener('toggle',e=>{if(e.target.open)loadPresets()});
 if(!Object.keys(words).length){$('#presetsBox').open=true;loadPresets()}
