@@ -573,7 +573,8 @@ async function pull(){
   const m={};(j.words||[]).forEach(w=>{if(w&&w.id)m[w.id]=w});
   const S=sb&&sb.refresh?sb:cfg;if(!S.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});S.synced=true;if(S===sb)sbStore();else store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
   outbox.forEach(o=>{if(o.a==='put')m[o.w.id]=o.w;else delete m[o.id]});
-  words=m;persist();try{renderAll()}catch(e){}if(flushing&&Date.now()-flushAt<45000)setSync('saving');flush();statSend();
+  words=m;persist();try{renderAll()}catch(e){}
+  if(sb&&sb.refresh&&'serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(s=>{if(s&&sb&&sb.pushEp!==s.endpoint)pushMove(s)}).catch(()=>{});if(flushing&&Date.now()-flushAt<45000)setSync('saving');flush();statSend();
  }catch(e){setSync(e.code==='auth'?'auth':'offline')}
 }
 
@@ -889,10 +890,13 @@ async function renderPush(){
  if(!pushOk()){m.textContent=/iP(hone|ad|od)/.test(navigator.userAgent)&&!isStandalone()?'Открой Meowcabulary с иконки на экране «Домой»: из Safari уведомления не работают.':'Этот браузер не умеет уведомления. На iPhone нужен iOS 16.4 или новее и запуск с экрана «Домой».';return}
  if(Notification.permission==='denied'){m.textContent='Уведомления запрещены. Включи их: Настройки iPhone → Уведомления → Meowcabulary.';return}
  let sub=null;try{sub=await (await pushReg()).pushManager.getSubscription()}catch(e){}
+ if(sub&&sb&&sb.refresh&&sb.pushEp!==sub.endpoint)pushMove(sub);
  if(!$('#pMsg'))return;
  m.textContent=sub?'Включены. Каждый вечер в 20:00 кот напомнит, если есть слова на повторение.':'Каждый вечер в 20:00 кот пришлёт уведомление, если есть слова на повторение.';
  b.innerHTML=sub?'<button class="b3" data-act="pushoff">Выключить напоминания</button>':'<button class="b1" data-act="pushon">Включить напоминания</button>';
 }
+/* подписка, сделанная при старом входе по коду, переезжает в аккаунт */
+async function pushMove(sub){try{await sbApi('sub',{sub:sub.toJSON()});sb.pushEp=sub.endpoint;sbStore();const t=await sbToken();api('unsub',{endpoint:sub.endpoint,sb:t},{url:DEFAULT_URL,code:''}).catch(()=>{})}catch(e){}}
 async function pushOn(btn){
  const m=$('#pMsg');btn.disabled=true;
  try{
@@ -903,6 +907,7 @@ async function pushOn(btn){
   const key=Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
   await api('sub',{sub:sub.toJSON()});
+  if(sb&&sb.refresh){sb.pushEp=sub.endpoint;sbStore()}
   toast('Мяу! Напоминания включены');renderStats();renderPush();
  }catch(e){btn.disabled=false;m.textContent=e&&e.code==='action'?'Скрипт ещё старый: обнови его в Apps Script (новая версия развёртывания).':'Не получилось включить: '+(e&&(e.message||e.code)||e)}
 }
