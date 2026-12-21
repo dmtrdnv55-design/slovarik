@@ -474,10 +474,21 @@ async function sbApi(action,data){
   case 'stat':return await sbReq('/rest/v1/stats?on_conflict=user_id,d',Object.assign({},up,{body:JSON.stringify((data.days||[]).map(o=>({d:o.d,data:o})))}))||{ok:1};
   case 'sub':{const s=data.sub||{};await sbReq('/rest/v1/push_subs?on_conflict=user_id,endpoint',Object.assign({},up,{body:JSON.stringify([{endpoint:s.endpoint,sub:s}])}));return {ok:1}}
   case 'unsub':await sbReq('/rest/v1/push_subs?endpoint=eq.'+encodeURIComponent(data.endpoint||''),{method:'DELETE'});return {ok:1};
-  case 'lookup':{const t=await sbToken();return await api('lookup',Object.assign({},data,{sb:t}),{url:DEFAULT_URL,code:''})}
+  case 'lookup':{let j=null;try{j=await sbReq('/functions/v1/lookup',{method:'POST',body:JSON.stringify({q:data.q})})}catch(e){if(e.code==='auth')throw e}
+   if(j&&!j.error&&j.source==='yandex')return j;
+   const g=await gLookup(String(data.q||'').trim());if(g)return g;
+   if(j&&!j.error)return j;throw{code:'notfound'}}
  }
  throw{code:'action'};
 }
+/* запасной перевод: Google Переводчик прямо с телефона (с серверов Google режет запросы) */
+async function gTr(text,sl,tl){try{const ac=window.AbortController?new AbortController():null,tm=ac&&setTimeout(()=>ac.abort(),10000);
+ const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl='+sl+'&tl='+tl+'&q='+encodeURIComponent(text),{signal:ac?ac.signal:undefined});clearTimeout(tm);
+ if(!r.ok)return '';const j=await r.json();return ((j&&j[0])||[]).map(x=>x[0]).join('').trim()}catch(e){return ''}}
+async function gLookup(q){if(!q)return null;const isRu=/[а-яё]/i.test(q);
+ const word=isRu?await gTr(q,'ru','en'):q;if(!word)return null;
+ const t=isRu?q:await gTr(word,'en','ru');if(!t||t.toLowerCase()===word.toLowerCase())return null;
+ return {word,ipa:'',pos:'',translations:[t],example:'',example_ru:'',source:'google'}}
 /* вход: письмо с кодом → код → готово */
 async function sbSendCode(email){await sbRaw('/auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:true})})}
 async function sbVerify(email,code){
