@@ -359,7 +359,7 @@ body.playing #tPlay .stage.m-cards,body.playing #tPlay .stage.m-choice{min-heigh
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CAT='<img src="cat.png" alt="Кошка Meowcabulary" width="68" height="128" style="image-rendering:pixelated;display:block">';
+const CAT='<img src="cat.png" alt="Кот Мурфи" width="68" height="128" style="image-rendering:pixelated;display:block">';
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const LS='slovarik.v1', INT=[0,1,2,4,7,15,30];
 const MODES=[
@@ -852,10 +852,10 @@ function openEdit(id){
 }
 /* ---------- обучалка для новичков: 4 коротких экрана при первом запуске ---------- */
 const TOUR=[
- {t:'Мяу! Я Meowcabulary',p:'Помогаю учить английские слова так, чтобы они не забывались: показываю каждое слово тогда, когда ты начинаешь его забывать.',cat:1},
+ {t:'Мяу! Я Мурфи',p:'Кот из Meowcabulary. Помогаю учить английские слова так, чтобы они не забывались: показываю каждое слово тогда, когда ты начинаешь его забывать.',cat:1},
  {t:'Добавь слова',p:'Впиши слово в поле сверху — перевод подтянется сам. Или возьми <b>готовый набор</b>: уровни A1–C1, неправильные глаголы.',ic:'＋'},
  {t:'Учи по 10 минут в день',p:'<b>Изучить</b> — новые слова: сначала просто знакомство, без оценок.<br><b>Повторить</b> — слова, которые пора вспомнить. Чем лучше помнишь слово, тем реже оно возвращается: через день, 2, 4, неделю, месяц.',ic:'↻'},
- {t:'Не потеряй слова',p:'<b>Войди по почте</b> — слова сохранятся в облаке и будут на всех устройствах.<br><b>Установи приложение</b> на экран «Домой» — тогда кот будет напоминать о повторении в 20:00.',ic:'☁'}
+ {t:'Не потеряй слова',p:'<b>Войди по почте</b> — слова сохранятся в облаке и будут на всех устройствах.<br><b>Установи приложение</b> на экран «Домой» — тогда я буду напоминать о повторении в 20:00.',ic:'☁'}
 ];
 let tourI=0;
 function openTour(i){tourI=i||0;try{localStorage.setItem(LS+'.tour','1')}catch(e){}editId=null;renderTour();$('#sheet').hidden=false}
@@ -922,7 +922,7 @@ async function renderPush(){
  let sub=null;try{sub=await (await pushReg()).pushManager.getSubscription()}catch(e){}
  if(sub&&sb&&sb.refresh&&sb.pushEp!==sub.endpoint)pushMove(sub);
  if(!$('#pMsg'))return;
- m.textContent=sub?'Включены. Каждый вечер в 20:00 кот напомнит, если есть слова на повторение.':'Каждый вечер в 20:00 кот пришлёт уведомление, если есть слова на повторение.';
+ m.textContent=sub?'Включены. Каждый вечер в 20:00 Мурфи напомнит, если есть слова на повторение.':'Каждый вечер в 20:00 Мурфи пришлёт уведомление, если есть слова на повторение.';
  b.innerHTML=sub?'<button class="b3" data-act="pushoff">Выключить напоминания</button>':'<button class="b1" data-act="pushon">Включить напоминания</button>';
 }
 /* подписка, сделанная при старом входе по коду, переезжает в аккаунт */
