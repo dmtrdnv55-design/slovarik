@@ -158,7 +158,7 @@ textarea{min-height:120px}
  </section>
  <section id="vSets">
  <div class="catrow"><img src="cat.png" alt="" width="68" height="128"><div class="say" id="catSay"></div></div>
- <p class="hint" id="setsHint" hidden>Есть код от друга? Введи его в ⚙ вверху — слова будут храниться в Google Таблице, синхронизироваться между устройствами и переводиться сами.</p>
+ <p class="hint" id="setsHint" hidden>Войди по почте в ⚙ вверху — слова сохранятся в облаке, будут на всех твоих устройствах и начнут переводиться сами.</p>
  <div class="setgrid" id="setgrid"></div>
  <details id="presetsBox">
   <summary>Готовые наборы</summary>
@@ -431,15 +431,74 @@ function say(t){
 }
 const CLOUD='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18Z"/>';
 const SYNC_ICON={ok:CLOUD+'<path d="m9.5 13.5 2 2 3.5-4"/></svg>',saving:CLOUD+'<path d="M9 14h.01M12 14h.01M15 14h.01"/></svg>',offline:CLOUD+'<path d="M4 4l16 16"/></svg>',load:CLOUD+'</svg>',warn:CLOUD+'<path d="M12 10v3M12 15.5h.01"/></svg>'};
-function setSync(s){const el=$('#sync'),txt={ok:'Синхронизировано',saving:'Сохраняю…',offline:'Нет связи — сохраню позже',auth:'Неверный код',none:'Подключить',load:'Загрузка…'}[s]||s;
+function setSync(s){const el=$('#sync'),txt={ok:'Синхронизировано',saving:'Сохраняю…',offline:'Нет связи — сохраню позже',auth:'Нужно войти заново',none:'Подключить',load:'Загрузка…'}[s]||s;
  const warn=s==='none'||s==='auth';el.classList.toggle('warn',warn);el.title=txt;el.setAttribute('aria-label',txt+(warn?'. Открыть настройки подключения':'. Нажми, чтобы синхронизировать сейчас'));el.title=warn?txt:txt+' — нажми, чтобы обновить';
  el.innerHTML=warn?SYNC_ICON.warn:(SYNC_ICON[s]||SYNC_ICON.load)}
 
 /* storage: local copy + Google Sheet through Apps Script */
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let cfg=load(LS+'.cfg',{}),outbox=load(LS+'.out',[]),flushing=false,ft=null,rt=null;
-async function api(action,data,c){c=c||cfg;const r=await fetch(c.url,{method:'POST',body:JSON.stringify(Object.assign({},data,{action,t:c.code}))});if(!r.ok)throw{code:'net'};const j=await r.json();if(j.error)throw{code:j.error,message:j.message};return j}
+let cfg=load(LS+'.cfg',{}),outbox=load(LS+'.out',[]),flushing=false,flushAt=0,flushGen=0,ft=null,rt=null;
+async function api(action,data,c){if(!c&&sb&&sb.refresh)return sbApi(action,data);c=c||cfg;const ac=window.AbortController?new AbortController():null,tm=ac&&setTimeout(()=>ac.abort(),30000);let r;try{r=await fetch(c.url,{method:'POST',body:JSON.stringify(Object.assign({},data,{action,t:c.code})),signal:ac?ac.signal:undefined})}catch(e){throw{code:'net'}}finally{clearTimeout(tm)}if(!r.ok)throw{code:'net'};const j=await r.json();if(j.error)throw{code:j.error,message:j.message};return j}
+/* ---------- аккаунт: вход по почте, слова в базе Supabase ---------- */
+const SB_URL='https://yaqijxfinwzkwsaqusww.supabase.co',SB_KEY='sb_publishable_zWIYCipMWqXay_6hjC1v4w_douzcJ05';
+let sb=load(LS+'.sb',null),sbRef=null;
+const linked=()=>!!(sb&&sb.refresh)||!!cfg.url;
+function sbStore(){store(LS+'.sb',sb)}
+async function sbRaw(path,opt,token){
+ const ac=window.AbortController?new AbortController():null,tm=ac&&setTimeout(()=>ac.abort(),30000);
+ const h=Object.assign({apikey:SB_KEY,'content-type':'application/json'},opt&&opt.headers||{});if(token)h.authorization='Bearer '+token;
+ let r;try{r=await fetch(SB_URL+path,Object.assign({},opt,{headers:h,signal:ac?ac.signal:undefined}))}catch(e){throw{code:'net'}}finally{clearTimeout(tm)}
+ const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+ if(!r.ok)throw{code:r.status===401||r.status===403?'auth':r.status===429?'limit':r.status>=500?'net':'bad',status:r.status,message:j&&(j.msg||j.message||j.error_description||j.error)||txt};
+ return j;
+}
+async function sbToken(force){
+ if(!sb||!sb.refresh)throw{code:'auth'};
+ if(!force&&sb.access&&sb.exp-90>Date.now()/1000)return sb.access;
+ if(!sbRef)sbRef=(async()=>{try{const j=await sbRaw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:sb.refresh})});sbSession(j);return sb.access}
+  catch(e){if(e.code==='bad'||e.code==='auth'){sb.refresh='';sbStore()}throw e.code==='bad'?{code:'auth'}:e}finally{sbRef=null}})();
+ return sbRef;
+}
+function sbSession(j){sb=Object.assign(sb||{},{access:j.access_token,refresh:j.refresh_token,exp:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),email:j.user&&j.user.email||sb&&sb.email,uid:j.user&&j.user.id||sb&&sb.uid});sbStore()}
+async function sbReq(path,opt){let t=await sbToken();try{return await sbRaw(path,opt,t)}catch(e){if(e.code!=='auth')throw e;t=await sbToken(true);return await sbRaw(path,opt,t)}}
+const toRow=w=>({id:String(w.id),w:String(w.w||''),tr:String(w.tr||''),ipa:String(w.ipa||''),pos:String(w.pos||''),ex:String(w.ex||''),ex_ru:String(w.exRu||''),forms:String(w.forms||''),set:String(w.set||''),lv:Math.max(0,Math.min(6,+w.lv||0)),due:String(w.due||''),added:+w.added||0});
+const fromRow=r=>({id:r.id,w:r.w,tr:r.tr,ipa:r.ipa,pos:r.pos,ex:r.ex,exRu:r.ex_ru,forms:r.forms,set:r.set,lv:+r.lv||0,due:r.due,added:+r.added||0});
+const inList=ids=>'('+ids.map(x=>'"'+String(x).replace(/["\\]/g,m=>'\\'+m)+'"').join(',')+')';
+async function sbApi(action,data){
+ const up={method:'POST',headers:{prefer:'resolution=merge-duplicates,return=minimal'}};
+ switch(action){
+  case 'list':{const out=[];for(let off=0;;off+=1000){const p=await sbReq('/rest/v1/words?select=*&order=added.asc,id.asc&offset='+off+'&limit=1000');out.push(...(p||[]).map(fromRow));if(!p||p.length<1000)break}return {words:out}}
+  case 'put':{const a=(data.words||[]).map(toRow);for(let i=0;i<a.length;i+=500)await sbReq('/rest/v1/words?on_conflict=user_id,id',Object.assign({},up,{body:JSON.stringify(a.slice(i,i+500))}));return {ok:1}}
+  case 'del':{const ids=data.ids||[];for(let i=0;i<ids.length;i+=100)await sbReq('/rest/v1/words?id=in.'+encodeURIComponent(inList(ids.slice(i,i+100))),{method:'DELETE'});return {ok:1}}
+  case 'stat':return await sbReq('/rest/v1/stats?on_conflict=user_id,d',Object.assign({},up,{body:JSON.stringify((data.days||[]).map(o=>({d:o.d,data:o})))}))||{ok:1};
+  case 'sub':{const s=data.sub||{};await sbReq('/rest/v1/push_subs?on_conflict=user_id,endpoint',Object.assign({},up,{body:JSON.stringify([{endpoint:s.endpoint,sub:s}])}));return {ok:1}}
+  case 'unsub':await sbReq('/rest/v1/push_subs?endpoint=eq.'+encodeURIComponent(data.endpoint||''),{method:'DELETE'});return {ok:1};
+  case 'lookup':{const t=await sbToken();return await api('lookup',Object.assign({},data,{sb:t}),{url:DEFAULT_URL,code:''})}
+ }
+ throw{code:'action'};
+}
+/* вход: письмо с кодом → код → готово */
+async function sbSendCode(email){await sbRaw('/auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:true})})}
+async function sbVerify(email,code){
+ const j=await sbRaw('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'email',email,token:code})});
+ const last=localStorage.getItem(LS+'.sbu');
+ sb={};sbSession(j);
+ // на этом устройстве раньше был другой аккаунт — его слова не переносим
+ if(last&&last!==sb.uid){words={};outbox=[];store(LS+'.out',outbox);persist()}
+ else sb.synced=false; // первый вход: слова с устройства добавятся в аккаунт
+ if(last&&last!==sb.uid)sb.synced=true;
+ try{localStorage.setItem(LS+'.sbu',sb.uid)}catch(e){}
+ cfg={};store(LS+'.cfg',cfg); // старая синхронизация через таблицу больше не нужна
+ sbStore();
+ try{const nm=String(sb.email||'').split('@')[0];await sbReq('/rest/v1/profiles?on_conflict=user_id',{method:'POST',headers:{prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify([{name:nm}])})}catch(e){}
+}
+async function sbLogout(){
+ try{if(outbox.length)await flush()}catch(e){}
+ try{if(sb&&sb.access)await sbRaw('/auth/v1/logout',{method:'POST'},sb.access)}catch(e){}
+ sb=null;try{localStorage.removeItem(LS+'.sb');localStorage.removeItem(LS+'.sbu')}catch(e){}
+ words={};persist();outbox=[];store(LS+'.out',outbox);hist={};store(LS+'.hist',hist);
+}
 function persist(){store(LS,words)}
 function queue(op){outbox.push(op);store(LS+'.out',outbox);flushSoon()}
 function put(w){persist();queue({a:'put',w})}
@@ -447,19 +506,20 @@ function save(w){words[w.id]=w;put(w);renderAll()}
 function remove(id){delete words[id];persist();queue({a:'del',id});renderAll()}
 function flushSoon(){clearTimeout(ft);ft=setTimeout(flush,700)}
 async function flush(){
- if(!cfg.url){setSync('none');return}
- if(flushing)return;
- if(!outbox.length){setSync('ok');return}
- flushing=true;setSync('saving');clearTimeout(rt);
+ if(!linked()){setSync('none');return}
+ if(flushing&&Date.now()-flushAt<45000)return;
+ if(!outbox.length){flushing=false;setSync('ok');return}
+ flushing=true;flushAt=Date.now();const g=++flushGen;setSync('saving');clearTimeout(rt);
  const n=outbox.length,puts={},dels=new Set();
  outbox.slice(0,n).forEach(o=>{if(o.a==='put'){puts[o.w.id]=o.w;dels.delete(o.w.id)}else{delete puts[o.id];dels.add(o.id)}});
  try{
   const p=Object.values(puts);
   if(p.length)await api('put',{words:p});
   if(dels.size)await api('del',{ids:[...dels]});
+  if(g!==flushGen)return;
   outbox=outbox.slice(n);store(LS+'.out',outbox);
   flushing=false;if(outbox.length)flush();else setSync('ok');
- }catch(e){flushing=false;setSync(e.code==='auth'?'auth':'offline');rt=setTimeout(flush,30000)}
+ }catch(e){if(g!==flushGen)return;flushing=false;setSync(e.code==='auth'?'auth':'offline');rt=setTimeout(flush,30000)}
 }
 /* ---------- подключение: адрес скрипта вшит, человеку нужен только код ---------- */
 const DEFAULT_URL='https://script.google.com/macros/s/AKfycbyNDV_BqX4u1jRzSQjFqHqPzMYhrWAZ9qXbbxdscfNU0xx4BBSXcE7MV246QCqPnJg0FA/exec';
@@ -477,11 +537,12 @@ async function acceptInvite(){
  h=h.trim();
  history.replaceState(null,'',location.pathname+location.search);
  if(h.length<8||/\s/.test(h))return false;
+ if(sb&&sb.refresh)return false;
  if(cfg.code===h&&cfg.url)return false;
  if(cfg.code&&!confirm('Это приглашение в другой словарь. Переключиться на него? Слова этого словаря останутся в его таблице, а на этом устройстве появятся слова из приглашения.'))return false;
  setSync('load');
  try{await api('list',{},{url:DEFAULT_URL,code:h});connectTo(DEFAULT_URL,h);renderAll();toast('Мяу! Словарик подключён');await pull();return true}
- catch(e){toast(e.code==='auth'?'Код из ссылки не подошёл — спроси того, кто тебя пригласил':'Не получилось подключиться — проверь интернет и открой ссылку ещё раз');setSync(cfg.url?'load':'none');return false}
+ catch(e){toast(e.code==='auth'?'Код из ссылки не подошёл — спроси того, кто тебя пригласил':'Не получилось подключиться — проверь интернет и открой ссылку ещё раз');setSync(linked()?'load':'none');return false}
 }
 /* ---------- статистика использования для доработок: только счётчики за день, без слов ---------- */
 const APP_VER='2026-12-16';
@@ -492,7 +553,7 @@ function histBump(){const d=today();hist[d]=(hist[d]||0)+1;store(LS+'.hist',hist
 let statDays=load(LS+'.stat',{}),statSending=false,statLast=0,statN=0;
 function statBump(f){if(!statOn)return;const d=today();const s=statDays[d]||(statDays[d]={d,opens:0,trains:0,answers:0,correct:0,early:0,modes:{}});f(s);s.dirty=++statN+Date.now();store(LS+'.stat',statDays)}
 async function statSend(force){
- if(!statOn||!cfg.url||!cfg.code||statSending)return;if(!force&&Date.now()-statLast<60000)return;
+ if(!statOn||!linked()||(statSending&&Date.now()-statLast<45000))return;if(!force&&Date.now()-statLast<60000)return;
  const ds=Object.values(statDays).filter(s=>s.dirty);if(!ds.length)return;
  const ua=navigator.userAgent,t=today(),a=Object.values(words),d0=new Date();d0.setHours(0,0,0,0);
  const plat=/iPhone|iPod/.test(ua)?'iphone':(/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?'ipad':/Android/.test(ua)?'android':'computer';
@@ -505,13 +566,13 @@ async function statSend(force){
  statSending=false;
 }
 async function pull(){
- if(!cfg.url){setSync('none');return}
+ if(!linked()){setSync('none');return}
  try{
   const j=await api('list');
   const m={};(j.words||[]).forEach(w=>{if(w&&w.id)m[w.id]=w});
-  if(!cfg.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});cfg.synced=true;store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
+  const S=sb&&sb.refresh?sb:cfg;if(!S.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});S.synced=true;if(S===sb)sbStore();else store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
   outbox.forEach(o=>{if(o.a==='put')m[o.w.id]=o.w;else delete m[o.id]});
-  words=m;persist();renderAll();flush();statSend();
+  words=m;persist();try{renderAll()}catch(e){}if(flushing&&Date.now()-flushAt<45000)setSync('saving');flush();statSend();
  }catch(e){setSync(e.code==='auth'?'auth':'offline')}
 }
 
@@ -614,7 +675,7 @@ function renderList(){
  const q=fq.toLowerCase(),listMode=!!q||view==='list';
  $('#vSets').hidden=listMode;$('#vList').hidden=!listMode;
  if(!listMode){
-  $('#setsHint').hidden=!!all.length||!!cfg.url;
+  $('#setsHint').hidden=!!all.length||linked();
   const nw=all.filter(isNew).length,rev=all.filter(isRev).length;
   $('#catSay').textContent=!all.length?'Мяу! Давай начнём: впиши первое слово сверху или добавь готовый набор.'
    :rev&&nw?`Мяу! ${rev} ${plural(rev,'слово ждёт','слова ждут','слов ждут')} повторения и ${nw} — изучения.`
@@ -636,7 +697,7 @@ function renderList(){
  empty.innerHTML=q?'<b>Ничего не нашлось</b>Попробуй другой запрос.':`<b>В наборе пока нет слов</b>Впиши слово сверху — оно попадёт в «${esc(fset)}».`;
  fillIds=arr.filter(needsFill).map(w=>w.id);
  const fr=$('#fillRow'),fn=fillIds.length;
- fr.hidden=!cfg.url||(!fn&&!filling);
+ fr.hidden=!linked()||(!fn&&!filling);
  $('#fillTxt').textContent=filling?`Дополняю карточки: ${filling.done} из ${filling.total}…`:`Без транскрипции или примера: ${fn} ${plural(fn,'слово','слова','слов')}`;
  $('#fillBtn').textContent=filling?'Стоп':'Дополнить';
 }
@@ -732,7 +793,7 @@ function renderDraft(){
 }
 async function lookup(q){
  draft={w:q,ipa:'',pos:'',opts:[],ex:'',exRu:'',forms:'',set:(view==='list'&&fset!=='*'&&!fq)?fset:lastSet,loading:true};renderDraft();
- if(!cfg.url){draft.loading=false;draft.note='Чтобы перевод подтягивался сам, введи свой код в ⚙ вверху. Пока впиши перевод вручную.';renderDraft();return}
+ if(!linked()){draft.loading=false;draft.note='Чтобы перевод подтягивался сам, войди по почте в ⚙ вверху. Пока впиши перевод вручную.';renderDraft();return}
  try{
   const r=await api('lookup',{q});
   if(!draft)return;
@@ -775,17 +836,38 @@ function openEdit(id){
 function closeSheet(){$('#sheet').hidden=true;editId=null}
 function openSettings(){
  editId=null;
- $('#sheetBody').innerHTML=`<h2>Подключение</h2>
- <p class="note">С кодом слова хранятся в Google Таблице и синхронизируются между устройствами, перевод и примеры подтягиваются сами, работают напоминания. Код выдаёт тот, кто тебя пригласил.</p>
+ $('#sheetBody').innerHTML=`<h2>Аккаунт</h2><div id="acct"></div>
+ ${sb&&sb.refresh?'':`<details class="own"${cfg.url&&!(sb&&sb.refresh)?' open':''}><summary>Вход по коду (старый способ)</summary>
  <label class="l" for="cCode">Твой код</label><input id="cCode" value="${esc(cfg.code||'')}" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="например, kotik-lilac-47-moon">
  <details class="own"${cfg.url&&cfg.url!==DEFAULT_URL?' open':''}><summary>Своя таблица</summary><label class="l" for="cUrl">Адрес скрипта (заканчивается на /exec)</label><input id="cUrl" type="url" value="${esc(cfg.url||DEFAULT_URL)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="none" autocorrect="off" spellcheck="false"></details>
  <p class="note" id="cMsg"></p>
- <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button><button class="b2" data-act="close">Закрыть</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div>
+ <div class="btns"><button class="b1" data-act="cfgsave">${cfg.url?'Сохранить':'Подключить'}</button>${cfg.url?'<button class="b3" data-act="cfgoff">Отключить</button>':''}</div></details>`}
  <label class="swrow"><span>Звуки в тренировке<small>Тихие сигналы на ответы и итоги</small></span><input type="checkbox" role="switch" data-act="snd" id="sndChk"${sndOn?' checked':''}></label>
  <label class="swrow"><span>Делиться статистикой<small>Сколько раз открыто приложение, сколько тренировок и ответов, тип устройства — чтобы улучшать приложение. Сами слова не отправляются.</small></span><input type="checkbox" role="switch" data-act="statOn" id="statChk"${statOn?' checked':''}></label>
- <label class="l">Напоминания</label><p class="note" id="pMsg">Проверяю…</p><div class="btns" id="pBtns"></div>`;
- $('#sheet').hidden=false;renderPush();
+ <label class="l">Напоминания</label><p class="note" id="pMsg">Проверяю…</p><div class="btns" id="pBtns"></div><div class="btns" style="margin-top:14px"><button class="b2" data-act="close">Закрыть</button></div>`;
+ $('#sheet').hidden=false;renderAcct();renderPush();
 }
+let acctStep=null;
+function renderAcct(msg){const el=$('#acct');if(!el)return;
+ if(sb&&sb.refresh){el.innerHTML=`<p class="note">Ты вошёл как <b>${esc(sb.email||'')}</b>. Слова хранятся в облаке и есть на всех устройствах, где ты войдёшь этой почтой.</p><div class="btns"><button class="b3" data-act="sbout">Выйти</button></div>`;return}
+ if(acctStep&&acctStep.email){el.innerHTML=`<p class="note">Мы отправили код на <b>${esc(acctStep.email)}</b>. Если письма нет — проверь «Спам».</p>
+  <label class="l" for="sbCode">Код из письма</label><input id="sbCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+  <p class="note" id="sbMsg">${esc(msg||'')}</p><div class="btns"><button class="b1" data-act="sbverify">Войти</button><button class="b2" data-act="sbback">Другая почта</button></div>`;
+  setTimeout(()=>{const i=$('#sbCode');i&&i.focus()},50);return}
+ el.innerHTML=`<p class="note">Войди по почте — слова сохранятся в облаке, будут на всех твоих устройствах, перевод и примеры начнут подтягиваться сами. Пароль не нужен: придёт письмо с кодом.</p>
+  <label class="l" for="sbEmail">Почта</label><input id="sbEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="name@example.com">
+  <p class="note" id="sbMsg">${esc(msg||'')}</p><div class="btns"><button class="b1" data-act="sbsend">Получить код</button></div>`;
+}
+async function acctSend(btn){const email=($('#sbEmail').value||'').trim().toLowerCase(),m=$('#sbMsg');
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.textContent='Проверь почту — кажется, в ней опечатка.';return}
+ btn.disabled=true;m.textContent='Отправляю…';
+ try{await sbSendCode(email);acctStep={email};renderAcct()}
+ catch(e){btn.disabled=false;m.textContent=e.code==='limit'?'Слишком много писем подряд. Подожди минуту и попробуй ещё раз.':e.code==='net'?'Нет связи. Проверь интернет.':'Не получилось отправить письмо: '+(e.message||e.code)}}
+async function acctVerify(btn){const code=($('#sbCode').value||'').replace(/\s/g,''),m=$('#sbMsg');
+ if(!/^\d{6,10}$/.test(code)){m.textContent='Впиши код из письма — только цифры.';return}
+ btn.disabled=true;m.textContent='Проверяю…';
+ try{await sbVerify(acctStep.email,code);acctStep=null;renderAll();closeSheet();setSync('load');toast('Мяу! Ты вошёл');await pull()}
+ catch(e){btn.disabled=false;m.textContent=e.code==='net'?'Нет связи. Проверь интернет.':'Код не подошёл или устарел. Проверь его или запроси новый.'}}
 async function saveSettings(btn){
  const url=$('#cUrl').value.trim(),code=$('#cCode').value.trim(),msg=$('#cMsg');
  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){msg.textContent='Нужен адрес веб-приложения Apps Script, он начинается с https://script.google.com/ и заканчивается на /exec';return}
@@ -802,7 +884,8 @@ const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notific
 async function pushReg(){return (await navigator.serviceWorker.getRegistration())||navigator.serviceWorker.register('sw.js')}
 async function renderPush(){
  const m=$('#pMsg'),b=$('#pBtns');if(!m)return;b.innerHTML='';
- if(!cfg.url){m.textContent='Сначала введи свой код — напоминания приходят по словам из таблицы.';return}
+ if(!linked()){m.textContent='Сначала войди по почте — напоминания приходят по твоим словам.';return}
+ if(sb&&sb.refresh){m.textContent='Напоминания для входа по почте появятся совсем скоро.';return}
  if(!pushOk()){m.textContent=/iP(hone|ad|od)/.test(navigator.userAgent)&&!isStandalone()?'Открой Meowcabulary с иконки на экране «Домой»: из Safari уведомления не работают.':'Этот браузер не умеет уведомления. На iPhone нужен iOS 16.4 или новее и запуск с экрана «Домой».';return}
  if(Notification.permission==='denied'){m.textContent='Уведомления запрещены. Включи их: Настройки iPhone → Уведомления → Meowcabulary.';return}
  let sub=null;try{sub=await (await pushReg()).pushManager.getSubscription()}catch(e){}
@@ -1013,8 +1096,12 @@ document.addEventListener('click',e=>{
  if(a==='a2hsoff'){$('#a2hs').hidden=true;try{localStorage.setItem(LS+'.a2hs','0')}catch(e){}return}
  if(a==='statOn'){statOn=t.checked;try{localStorage.setItem(LS+'.statOn',statOn?'1':'0')}catch(e){}if(!statOn){statDays={};store(LS+'.stat',statDays)}return}
  if(a==='snd'){sndOn=t.checked;try{localStorage.setItem(LS+'.snd',sndOn?'1':'0')}catch(e){}sfx('ok');return}
- if(a==='syncnow'){if(!cfg.url||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
+ if(a==='syncnow'){if(!linked()||t.classList.contains('warn')){openSettings();return}lastPull=Date.now();setSync('load');pull();return}
  if(a==='cfgsave'){saveSettings(t);return}
+ if(a==='sbsend'){acctSend(t);return}
+ if(a==='sbverify'){acctVerify(t);return}
+ if(a==='sbback'){acctStep=null;renderAcct();return}
+ if(a==='sbout'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно выйти? Слова останутся в облаке';return}t.disabled=true;sbLogout().then(()=>{closeSheet();renderAll();setSync('none');toast('Ты вышел. Слова ждут тебя в облаке')});return}
  if(a==='pushon'){pushOn(t);return}
  if(a==='pushoff'){pushOff(t);return}
  if(a==='cfgoff'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно отключить?';return}cfg={};store(LS+'.cfg',cfg);closeSheet();setSync('none');toast('Отключено. Слова остались на этом устройстве');return}
@@ -1051,6 +1138,7 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='ansf'){if(sess&&sess.ans){next();return}const v=$('#ans').value;if(!v.trim())return;const w=words[sess.items[sess.i]];sess.typed=v.trim();sess.prev={...w};const r=tmode==='gap'&&sess.gap?(checkAns(v,{w:sess.gap.ans})||(checkAns(v,w)==='ok'?'form':false)):checkAns(v,w);sess.typo=r==='typo';sess.form=r==='form';answer(!!r);renderQ()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();
+ if(e.key==='Enter'&&e.target&&(e.target.id==='sbEmail'||e.target.id==='sbCode')){e.preventDefault();const b=$(e.target.id==='sbEmail'?'[data-act=sbsend]':'[data-act=sbverify]');b&&!b.disabled&&b.click();return}
  if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('quick')){e.preventDefault();e.target.click()}});
 $('#sort').value=SORTS[sortBy]?sortBy:'new';
 $('#sort').addEventListener('change',e=>{sortBy=e.target.value;try{localStorage.setItem(LS+'.sort',sortBy)}catch(x){}limit=50;renderList()});
@@ -1061,7 +1149,7 @@ if(canSpeak){try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e
  const unlock=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}};
  document.addEventListener('touchend',unlock,{once:true});document.addEventListener('click',unlock,{once:true});}
 
-statBump(s=>s.opens++);renderAll();setSync(cfg.url?'load':'none');acceptInvite().then(ok=>{if(!ok)pull()});
+statBump(s=>s.opens++);renderAll();setSync(linked()?'load':'none');acceptInvite().then(ok=>{if(!ok)pull()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#presetsBox').addEventListener('toggle',e=>{if(e.target.open)loadPresets()});
 if(!Object.keys(words).length){$('#presetsBox').open=true;loadPresets()}
