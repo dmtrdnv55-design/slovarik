@@ -466,8 +466,8 @@ async function sbToken(force){
 }
 function sbSession(j){sb=Object.assign(sb||{},{access:j.access_token,refresh:j.refresh_token,exp:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),email:j.user&&j.user.email||sb&&sb.email,uid:j.user&&j.user.id||sb&&sb.uid});sbStore()}
 async function sbReq(path,opt){let t=await sbToken();try{return await sbRaw(path,opt,t)}catch(e){if(e.code!=='auth')throw e;t=await sbToken(true);return await sbRaw(path,opt,t)}}
-const toRow=w=>({id:String(w.id),w:String(w.w||''),tr:String(w.tr||''),ipa:String(w.ipa||''),pos:String(w.pos||''),ex:String(w.ex||''),ex_ru:String(w.exRu||''),forms:String(w.forms||''),set:String(w.set||''),lv:Math.max(0,Math.min(6,+w.lv||0)),due:String(w.due||''),added:+w.added||0});
-const fromRow=r=>({id:r.id,w:r.w,tr:r.tr,ipa:r.ipa,pos:r.pos,ex:r.ex,exRu:r.ex_ru,forms:r.forms,set:r.set,lv:+r.lv||0,due:r.due,added:+r.added||0});
+const toRow=w=>({id:String(w.id),w:String(w.w||''),tr:String(w.tr||''),ipa:String(w.ipa||''),pos:String(w.pos||''),ex:String(w.ex||''),ex_ru:String(w.exRu||''),forms:String(w.forms||''),set:String(w.set||''),lv:Math.max(0,Math.min(6,+w.lv||0)),due:String(w.due||''),added:+w.added||0,mt:+w.mt||0});
+const fromRow=r=>({id:r.id,w:r.w,tr:r.tr,ipa:r.ipa,pos:r.pos,ex:r.ex,exRu:r.ex_ru,forms:r.forms,set:r.set,lv:+r.lv||0,due:r.due,added:+r.added||0,mt:+r.mt||0});
 const inList=ids=>'('+ids.map(x=>'"'+String(x).replace(/["\\]/g,m=>'\\'+m)+'"').join(',')+')';
 async function sbApi(action,data){
  const up={method:'POST',headers:{prefer:'resolution=merge-duplicates,return=minimal'}};
@@ -500,23 +500,30 @@ async function sbVerify(email,code){
  const last=localStorage.getItem(LS+'.sbu');
  sb={};sbSession(j);
  // на этом устройстве раньше был другой аккаунт — его слова не переносим
- if(last&&last!==sb.uid){words={};outbox=[];store(LS+'.out',outbox);persist()}
- else sb.synced=false; // первый вход: слова с устройства добавятся в аккаунт
+ if(last&&last!==sb.uid){words={};outbox=[];store(LS+'.out',outbox);persist();hist={};histDirty={};store(LS+'.hist',hist);store(LS+'.histd',histDirty)}
+ else{sb.synced=false;Object.keys(hist).forEach(d=>{histDirty[d]=1});store(LS+'.histd',histDirty)}
+ try{localStorage.setItem(LS+'.histmig','1')}catch(e){} // первый вход: слова и календарь с устройства добавятся в аккаунт
+ histCloud={};store(LS+'.histc',histCloud);
  if(last&&last!==sb.uid)sb.synced=true;
  try{localStorage.setItem(LS+'.sbu',sb.uid)}catch(e){}
  cfg={};store(LS+'.cfg',cfg); // старая синхронизация через таблицу больше не нужна
  sbStore();
  try{const nm=String(sb.email||'').split('@')[0];await sbReq('/rest/v1/profiles?on_conflict=user_id',{method:'POST',headers:{prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify([{name:nm}])})}catch(e){}
 }
-async function sbLogout(){
- try{if(outbox.length)await flush()}catch(e){}
+/* перед выходом: отправить всё, что ещё не в облаке. Возвращает, сколько осталось неотправленным */
+async function sbSaveAll(){
+ if(outbox.length){flushGen++;flushing=false;try{await flush()}catch(e){}}
+ const hOk=await histSend();try{await statSend(true)}catch(e){}
+ return outbox.length+(hOk?0:Object.keys(histDirty).length)}
+async function sbLogout(force){
+ if(!force){const left=await sbSaveAll();if(left)throw{code:'unsaved',n:left}}
  try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub){await sbApi('unsub',{endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}
  try{if(sb&&sb.access)await sbRaw('/auth/v1/logout',{method:'POST'},sb.access)}catch(e){}
  sb=null;try{localStorage.removeItem(LS+'.sb');localStorage.removeItem(LS+'.sbu')}catch(e){}
- words={};persist();outbox=[];store(LS+'.out',outbox);hist={};store(LS+'.hist',hist);
+ words={};persist();outbox=[];store(LS+'.out',outbox);hist={};store(LS+'.hist',hist);histCloud={};histDirty={};store(LS+'.histc',histCloud);store(LS+'.histd',histDirty);
 }
 function persist(){store(LS,words)}
-function queue(op){outbox.push(op);store(LS+'.out',outbox);flushSoon()}
+function queue(op){if(op.a==='put'&&op.w)op.w.mt=Date.now();outbox.push(op);store(LS+'.out',outbox);flushSoon()}
 function put(w){persist();queue({a:'put',w})}
 function save(w){words[w.id]=w;put(w);renderAll()}
 function remove(id){delete words[id];persist();queue({a:'del',id});renderAll()}
@@ -561,11 +568,29 @@ async function acceptInvite(){
  catch(e){toast(e.code==='auth'?'Код из ссылки не подошёл — спроси того, кто тебя пригласил':'Не получилось подключиться — проверь интернет и открой ссылку ещё раз');setSync(linked()?'load':'none');return false}
 }
 /* ---------- статистика использования для доработок: только счётчики за день, без слов ---------- */
-const APP_VER='2026-12-22';
+const APP_VER='2026-12-22b';
 let statOn=true;try{statOn=localStorage.getItem(LS+'.statOn')!=='0'}catch(e){}
 let hist=load(LS+'.hist',{});
-function histBump(){const d=today();hist[d]=(hist[d]||0)+1;store(LS+'.hist',hist)}
-(()=>{let ch=0;Object.values(load(LS+'.stat',{})).forEach(x=>{if(x&&x.d&&x.answers&&!hist[x.d]){hist[x.d]=x.answers;ch=1}});if(ch)store(LS+'.hist',hist)})();
+function histBump(){const d=today();hist[d]=(hist[d]||0)+1;store(LS+'.hist',hist);if(sb&&sb.refresh){histDirty[d]=1;store(LS+'.histd',histDirty);clearTimeout(histT);histT=setTimeout(histSend,4000)}}
+/* календарь в облаке: у каждого устройства своя строчка на день, в календаре они складываются */
+let histCloud=load(LS+'.histc',{}),histDirty=load(LS+'.histd',{}),histT=null,histBusy=false;
+// уже вошедшим по почте до этой версии: один раз выгрузить календарь устройства в облако
+if(sb&&sb.refresh&&!localStorage.getItem(LS+'.histmig')){Object.keys(hist).forEach(d=>{histDirty[d]=1});store(LS+'.histd',histDirty);try{localStorage.setItem(LS+'.histmig','1')}catch(e){}}
+const myDev=()=>{try{let d=localStorage.getItem(LS+'.dev');if(!d){d=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);localStorage.setItem(LS+'.dev',d)}return d}catch(e){return 'nostore'}};
+function histView(){const H=Object.assign({},histCloud);Object.keys(hist).forEach(d=>{H[d]=(H[d]||0)+hist[d]});return H}
+async function histSend(){
+ if(!(sb&&sb.refresh)||histBusy)return true;const ds=Object.keys(histDirty);if(!ds.length)return true;histBusy=true;
+ const rows=ds.map(d=>({d,device:myDev(),n:hist[d]||0}));let ok=false;
+ try{await sbReq('/rest/v1/activity?on_conflict=user_id,d,device',{method:'POST',headers:{prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+  rows.forEach(r=>{if((hist[r.d]||0)===r.n)delete histDirty[r.d]});store(LS+'.histd',histDirty);ok=true}catch(e){}
+ histBusy=false;return ok&&!Object.keys(histDirty).length}
+async function histPull(){
+ if(!(sb&&sb.refresh))return;const from=new Date();from.setDate(from.getDate()-200);
+ const r=await sbReq('/rest/v1/activity?select=d,device,n&order=d.asc&limit=5000&d=gte.'+from.toISOString().slice(0,10));
+ const me=myDev(),c={};let ch=false;
+ (r||[]).forEach(x=>{if(x.device===me){if((hist[x.d]||0)<x.n){hist[x.d]=x.n;ch=true}}else c[x.d]=(c[x.d]||0)+x.n});
+ histCloud=c;store(LS+'.histc',histCloud);if(ch)store(LS+'.hist',hist)}
+if(!localStorage.getItem(LS+'.histseed'))(()=>{try{localStorage.setItem(LS+'.histseed','1')}catch(e){}let ch=0;Object.values(load(LS+'.stat',{})).forEach(x=>{if(x&&x.d&&x.answers&&!hist[x.d]){hist[x.d]=x.answers;ch=1}});if(ch)store(LS+'.hist',hist)})();
 let statDays=load(LS+'.stat',{}),statSending=false,statLast=0,statN=0;
 function statBump(f){if(!statOn)return;const d=today();const s=statDays[d]||(statDays[d]={d,opens:0,trains:0,answers:0,correct:0,early:0,modes:{}});f(s);s.dirty=++statN+Date.now();store(LS+'.stat',statDays)}
 async function statSend(force){
@@ -587,9 +612,9 @@ async function pull(){
   const j=await api('list');
   const m={};(j.words||[]).forEach(w=>{if(w&&w.id)m[w.id]=w});
   const S=sb&&sb.refresh?sb:cfg;if(!S.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});S.synced=true;if(S===sb)sbStore();else store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
-  outbox.forEach(o=>{if(o.a==='put')m[o.w.id]=o.w;else delete m[o.id]});
+  outbox.forEach(o=>{if(o.a==='put'){const c=m[o.w.id];if(!c||(+o.w.mt||0)>=(+c.mt||0))m[o.w.id]=o.w}else delete m[o.id]});
   words=m;persist();try{renderAll()}catch(e){track('error','render',e&&e.message)}
-  if(sb&&sb.refresh&&'serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(s=>{if(s&&sb&&sb.pushEp!==s.endpoint)pushMove(s)}).catch(()=>{});if(flushing&&Date.now()-flushAt<45000)setSync('saving');flush();statSend();
+  if(sb&&sb.refresh&&'serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(s=>{if(s&&sb&&sb.pushEp!==s.endpoint)pushMove(s)}).catch(()=>{});if(flushing&&Date.now()-flushAt<45000)setSync('saving');flush();statSend();histSend();histPull().then(()=>{if(tab==='stats')renderStatsTab()}).catch(()=>{});
  }catch(e){if(e.code!=='net')track('error','sync_load',e.code+' '+(e.status||'')+' '+(e.message||''));setSync(e.code==='auth'?'auth':'offline')}
 }
 
@@ -618,7 +643,7 @@ function renderStatsTab(){const el=$('#pStats'),a=Object.values(words),n=a.lengt
  el.innerHTML=h}
 /* календарь занятий (как на GitHub): сколько слов прошёл за день, хранится на устройстве */
 function heatHtml(){
- const H=hist,days=Object.keys(H).filter(d=>H[d]>0).sort();
+ const H=histView(),days=Object.keys(H).filter(d=>H[d]>0).sort();
  const WEEKS=22,t=new Date();t.setHours(12,0,0,0);const dow=(t.getDay()+6)%7;
  const start=new Date(t);start.setDate(t.getDate()-dow-(WEEKS-1)*7);
  const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -788,7 +813,7 @@ function countPicked(){const n=document.querySelectorAll('#sheetBody .pc:checked
 function addPreset(i,keys){step('first_preset');
  const p=PRESETS.sets[i];if(!p)return;
  const have=new Set(Object.values(words).map(w=>norm(w.w)));let n=0;const t=Date.now();
- p.words.forEach((x,k)=>{if(keys&&!keys.has(k))return;if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:x[4]||'',exRu:x[5]||'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k};words[w.id]=w;outbox.push({a:'put',w});n++});
+ p.words.forEach((x,k)=>{if(keys&&!keys.has(k))return;if(have.has(norm(x[0])))return;have.add(norm(x[0]));const w={id:uid(),w:x[0],tr:x[1],ipa:'',pos:x[2]||'',ex:x[4]||'',exRu:x[5]||'',forms:x[3]||'',set:p.name,lv:0,due:today(),added:t-k,mt:t};words[w.id]=w;outbox.push({a:'put',w});n++});
  persist();store(LS+'.out',outbox);flushSoon();renderAll();
  toast(n?`Добавлено ${n} слов в «${p.name}»`:'Все выбранные слова уже есть');
 }
@@ -1163,7 +1188,7 @@ document.addEventListener('click',e=>{
  if(a==='sbsend'){acctSend(t);return}
  if(a==='sbverify'){acctVerify(t);return}
  if(a==='sbback'){acctStep=null;renderAcct();return}
- if(a==='sbout'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно выйти? Слова останутся в облаке';return}t.disabled=true;sbLogout().then(()=>{closeSheet();renderAll();setSync('none');toast('Ты вышел. Слова ждут тебя в облаке')});return}
+ if(a==='sbout'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно выйти? Слова останутся в облаке';return}t.disabled=true;t.textContent='Сохраняю…';const force=t.dataset.sure==='force';sbLogout(force).then(()=>{closeSheet();renderAll();setSync('none');toast('Ты вышел. Слова ждут тебя в облаке')}).catch(e=>{t.disabled=false;if(e&&e.code==='unsaved'){t.dataset.sure='force';t.textContent='Всё равно выйти (изменения пропадут)';setSync('offline');toast('Не получилось сохранить последние изменения в облако. Проверь интернет и нажми «Выйти» ещё раз позже')}else{delete t.dataset.sure;t.textContent='Выйти'}});return}
  if(a==='pushon'){pushOn(t);return}
  if(a==='pushoff'){pushOff(t);return}
  if(a==='cfgoff'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Точно отключить?';return}cfg={};store(LS+'.cfg',cfg);closeSheet();setSync('none');toast('Отключено. Слова остались на этом устройстве');return}
