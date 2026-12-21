@@ -442,6 +442,7 @@ function setSync(s){const el=$('#sync'),txt={ok:'Синхронизирован�
 /* storage: local copy + Google Sheet through Apps Script */
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let acctGen=0; // меняется при входе, выходе и смене словаря
 let cfg=load(LS+'.cfg',{}),outbox=load(LS+'.out',[]),flushing=false,flushAt=0,flushGen=0,ft=null,rt=null;
 async function api(action,data,c){if(!c&&sb&&sb.refresh)return sbApi(action,data);c=c||cfg;const ac=window.AbortController?new AbortController():null,tm=ac&&setTimeout(()=>ac.abort(),30000);let r;try{r=await fetch(c.url,{method:'POST',body:JSON.stringify(Object.assign({},data,{action,t:c.code})),signal:ac?ac.signal:undefined})}catch(e){throw{code:'net'}}finally{clearTimeout(tm)}if(!r.ok)throw{code:'net'};const j=await r.json();if(j.error)throw{code:j.error,message:j.message};return j}
 /* ---------- аккаунт: вход по почте, слова в базе Supabase ---------- */
@@ -500,7 +501,8 @@ async function sbVerify(email,code){
  const last=localStorage.getItem(LS+'.sbu');
  sb={};sbSession(j);
  // на этом устройстве раньше был другой аккаунт — его слова не переносим
- if(last&&last!==sb.uid){words={};outbox=[];store(LS+'.out',outbox);persist();hist={};histDirty={};store(LS+'.hist',hist);store(LS+'.histd',histDirty)}
+ acctGen++;
+ if(last&&last!==sb.uid)resetAccountData();
  else{sb.synced=false;Object.keys(hist).forEach(d=>{histDirty[d]=1});store(LS+'.histd',histDirty)}
  try{localStorage.setItem(LS+'.histmig','1')}catch(e){} // первый вход: слова и календарь с устройства добавятся в аккаунт
  histCloud={};store(LS+'.histc',histCloud);
@@ -513,16 +515,20 @@ async function sbVerify(email,code){
 /* перед выходом: отправить всё, что ещё не в облаке. Возвращает, сколько осталось неотправленным */
 async function sbSaveAll(){
  if(outbox.length){flushGen++;flushing=false;try{await flush()}catch(e){}}
- const hOk=await histSend();try{await statSend(true)}catch(e){}
+ const hOk=await histSend();try{await statSend(true)}catch(e){}try{await evSend()}catch(e){}
  return outbox.length+(hOk?0:Object.keys(histDirty).length)}
 async function sbLogout(force){
  if(!force){const left=await sbSaveAll();if(left)throw{code:'unsaved',n:left}}
  try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub){await sbApi('unsub',{endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}
  try{if(sb&&sb.access)await sbRaw('/auth/v1/logout',{method:'POST'},sb.access)}catch(e){}
  sb=null;try{localStorage.removeItem(LS+'.sb');localStorage.removeItem(LS+'.sbu')}catch(e){}
- words={};persist();outbox=[];store(LS+'.out',outbox);hist={};store(LS+'.hist',hist);histCloud={};histDirty={};store(LS+'.histc',histCloud);store(LS+'.histd',histDirty);
+ resetAccountData();
 }
 function persist(){store(LS,words)}
+function resetAccountData(){acctGen++;flushGen++;flushing=false;clearTimeout(ft);clearTimeout(rt);clearTimeout(histT);
+ words={};persist();outbox=[];store(LS+'.out',outbox);
+ hist={};histCloud={};histDirty={};store(LS+'.hist',hist);store(LS+'.histc',histCloud);store(LS+'.histd',histDirty);
+ statDays={};store(LS+'.stat',statDays);evQ=[];store(LS+'.ev',evQ)}
 function queue(op){if(op.a==='put'&&op.w)op.w.mt=Date.now();outbox.push(op);store(LS+'.out',outbox);flushSoon()}
 function put(w){persist();queue({a:'put',w})}
 function save(w){words[w.id]=w;put(w);renderAll()}
@@ -549,7 +555,7 @@ const DEFAULT_URL='https://script.google.com/macros/s/AKfycbyNDV_BqX4u1jRzSQjFqH
 function connectTo(url,code){
  const other=!!(cfg.code&&cfg.code!==code)||!!(cfg.url&&cfg.url!==url);
  // другой словарь: не переносим туда чужие слова и неотправленные правки
- if(other){outbox=[];store(LS+'.out',outbox);words={};persist()}
+ if(other)resetAccountData();else acctGen++;
  cfg={url,code,synced:other?true:(cfg.url===url&&cfg.code===code&&!!cfg.synced)};store(LS+'.cfg',cfg);
 }
 /* ссылка-приглашение: …/slovarik/#код */
@@ -568,7 +574,7 @@ async function acceptInvite(){
  catch(e){toast(e.code==='auth'?'Код из ссылки не подошёл — спроси того, кто тебя пригласил':'Не получилось подключиться — проверь интернет и открой ссылку ещё раз');setSync(linked()?'load':'none');return false}
 }
 /* ---------- статистика использования для доработок: только счётчики за день, без слов ---------- */
-const APP_VER='2026-12-22b';
+const APP_VER='2026-12-22c';
 let statOn=true;try{statOn=localStorage.getItem(LS+'.statOn')!=='0'}catch(e){}
 let hist=load(LS+'.hist',{});
 function histBump(){const d=today();hist[d]=(hist[d]||0)+1;store(LS+'.hist',hist);if(sb&&sb.refresh){histDirty[d]=1;store(LS+'.histd',histDirty);clearTimeout(histT);histT=setTimeout(histSend,4000)}}
@@ -580,13 +586,13 @@ const myDev=()=>{try{let d=localStorage.getItem(LS+'.dev');if(!d){d=Math.random(
 function histView(){const H=Object.assign({},histCloud);Object.keys(hist).forEach(d=>{H[d]=(H[d]||0)+hist[d]});return H}
 async function histSend(){
  if(!(sb&&sb.refresh)||histBusy)return true;const ds=Object.keys(histDirty);if(!ds.length)return true;histBusy=true;
- const rows=ds.map(d=>({d,device:myDev(),n:hist[d]||0}));let ok=false;
+ const rows=ds.map(d=>({d,device:myDev(),n:hist[d]||0})),ag=acctGen;let ok=false;
  try{await sbReq('/rest/v1/activity?on_conflict=user_id,d,device',{method:'POST',headers:{prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
-  rows.forEach(r=>{if((hist[r.d]||0)===r.n)delete histDirty[r.d]});store(LS+'.histd',histDirty);ok=true}catch(e){}
+  if(ag===acctGen)rows.forEach(r=>{if((hist[r.d]||0)===r.n)delete histDirty[r.d]});store(LS+'.histd',histDirty);ok=true}catch(e){}
  histBusy=false;return ok&&!Object.keys(histDirty).length}
 async function histPull(){
  if(!(sb&&sb.refresh))return;const from=new Date();from.setDate(from.getDate()-200);
- const r=await sbReq('/rest/v1/activity?select=d,device,n&order=d.asc&limit=5000&d=gte.'+from.toISOString().slice(0,10));
+ const ag=acctGen,r=await sbReq('/rest/v1/activity?select=d,device,n&order=d.asc&limit=5000&d=gte.'+from.toISOString().slice(0,10));if(ag!==acctGen)return;
  const me=myDev(),c={};let ch=false;
  (r||[]).forEach(x=>{if(x.device===me){if((hist[x.d]||0)<x.n){hist[x.d]=x.n;ch=true}}else c[x.d]=(c[x.d]||0)+x.n});
  histCloud=c;store(LS+'.histc',histCloud);if(ch)store(LS+'.hist',hist)}
@@ -608,14 +614,16 @@ async function statSend(force){
 }
 async function pull(){
  if(!linked()){setSync('none');return}
+ const ag=acctGen;
  try{
   const j=await api('list');
+  if(ag!==acctGen)return; // пока ждали ответ, аккаунт сменился — это чужие слова
   const m={};(j.words||[]).forEach(w=>{if(w&&w.id)m[w.id]=w});
   const S=sb&&sb.refresh?sb:cfg;if(!S.synced){Object.values(words).forEach(w=>{if(!m[w.id]){m[w.id]=w;outbox.push({a:'put',w})}});S.synced=true;if(S===sb)sbStore();else store(LS+'.cfg',cfg);store(LS+'.out',outbox)}
   outbox.forEach(o=>{if(o.a==='put'){const c=m[o.w.id];if(!c||(+o.w.mt||0)>=(+c.mt||0))m[o.w.id]=o.w}else delete m[o.id]});
   words=m;persist();try{renderAll()}catch(e){track('error','render',e&&e.message)}
   if(sb&&sb.refresh&&'serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(s=>{if(s&&sb&&sb.pushEp!==s.endpoint)pushMove(s)}).catch(()=>{});if(flushing&&Date.now()-flushAt<45000)setSync('saving');flush();statSend();histSend();histPull().then(()=>{if(tab==='stats')renderStatsTab()}).catch(()=>{});
- }catch(e){if(e.code!=='net')track('error','sync_load',e.code+' '+(e.status||'')+' '+(e.message||''));setSync(e.code==='auth'?'auth':'offline')}
+ }catch(e){if(ag!==acctGen)return;if(e.code!=='net')track('error','sync_load',e.code+' '+(e.status||'')+' '+(e.message||''));setSync(e.code==='auth'?'auth':'offline')}
 }
 
 /* header + list */
@@ -1157,7 +1165,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('[data-act]');if(!t)return;
  const a=t.dataset.act;
  if(a==='say'){e.stopPropagation();say(t.dataset.say);return}
- if(a==='tab'){tab=t.dataset.tab;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));$('#pWords').hidden=tab!=='words';$('#pTrain').hidden=tab!=='train';$('#pStats').hidden=tab!=='stats';if(tab==='stats')renderStatsTab();if(tab==='train'&&!sess)renderSetup();return}
+ if(a==='tab'){tab=t.dataset.tab;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));$('#pWords').hidden=tab!=='words';$('#pTrain').hidden=tab!=='train';$('#pStats').hidden=tab!=='stats';if(tab==='words'){renderStats();renderList()}if(tab==='stats')renderStatsTab();if(tab==='train'&&!sess)renderSetup();return}
  if(a==='exadd'){const box=document.getElementById(t.dataset.to);box.insertAdjacentHTML('beforeend',exRow('',''));box.lastElementChild.querySelector('input').focus();return}
  if(a==='exdel'){const box=t.closest('.exs');t.closest('.exrow').remove();if(!box.children.length)box.insertAdjacentHTML('beforeend',exRow('',''));return}
  if(a==='popen'){openPreset(+t.dataset.i);return}
@@ -1206,7 +1214,7 @@ document.addEventListener('click',e=>{
  if(a==='lopt'){const s=sess;if(s.ans)return;const i=+t.dataset.i,id=s.queue[s.j],ok=s.opts[i].id===id;s.pick=i;s.ans={ok};statBump(x=>{x.answers++;if(ok)x.correct++});
   if(ok){sfx('ok');if(!s.got[id]){s.got[id]=1;setLv(id,1)}renderQ();const at=s.j;setTimeout(()=>{if(sess===s&&s.j===at&&s.ans)learnNext()},700)}
   else{s.tries[id]=(s.tries[id]||0)+1;if(s.tries[id]<2)s.queue.push(id);renderQ()}return}
- if(a==='tback'){if(sess&&sess.res.length&&sess.i<sess.items.length){sess.early=sess.items.length;sess.i=sess.items.length;statBump(s=>s.early++);renderQ();window.scrollTo(0,0);return}sess=null;document.body.classList.remove("playing");$('#tPlay').hidden=true;$('#tSetup').hidden=false;renderSetup();return}
+ if(a==='tback'){if(sess&&sess.res.length&&sess.i<sess.items.length){sess.early=sess.items.length;sess.i=sess.items.length;statBump(s=>s.early++);renderQ();window.scrollTo(0,0);return}sess=null;document.body.classList.remove("playing");$('#tPlay').hidden=true;$('#tSetup').hidden=false;renderAll();renderSetup();return}
  if(a==='flip'){sess.flip=true;renderQ();return}
  if(a==='know'){answer(t.dataset.ok==='1');next();return}
  if(a==='opt'){if(sess.ans)return;const i=+t.dataset.i;sess.pick=i;const ok=sess.opts[i].id===sess.items[sess.i];answer(ok);renderQ();if(ok){const at=sess.i;setTimeout(()=>{if(sess&&sess.i===at&&sess.ans)next()},800)}return}
@@ -1215,7 +1223,10 @@ document.addEventListener('click',e=>{
  if(a==='next'){next();return}
  if(a==='import'){
   const set=$('#impSet').value.trim();let n=0;
-  $('#imp').value.split(/\r?\n/).forEach(line=>{const p=line.split(/\t|;| [—–-] /).map(s=>s.trim()).filter(Boolean);if(p.length<2)return;if(Object.values(words).some(w=>norm(w.w)===norm(p[0])))return;const w={id:uid(),w:p[0],tr:p.slice(1).join(', '),ipa:'',pos:'',ex:'',exRu:'',set,lv:0,due:today(),added:Date.now()+n};words[w.id]=w;put(w);n++});
+  $('#imp').value.split(/\r?\n/).forEach(line=>{const tabs=line.includes('\t'),p=(tabs?line.split('\t'):line.split(/;| [—–-] /)).map(s=>s.trim());while(p.length&&!p[p.length-1])p.pop();if(p.length<2||!p[0]||!p[1])return;if(Object.values(words).some(w=>norm(w.w)===norm(p[0])))return;
+   // из экспорта: слово ⇥ перевод ⇥ набор; набор из строки, если в поле «Набор» пусто
+   const ls=tabs&&p.length>=3?(p[2]==='Общий'?'':p[2]):null,tr=tabs?p[1]:p.slice(1).filter(Boolean).join(', ');
+   const w={id:uid(),w:p[0],tr,ipa:'',pos:'',ex:'',exRu:'',set:set||(ls??''),lv:0,due:today(),added:Date.now()+n};words[w.id]=w;put(w);n++});
   renderAll();toast(n?`Добавлено слов: ${n}`:'Новых слов не нашлось');if(n)$('#imp').value='';return}
  if(a==='export'){const txt=Object.values(words).sort((x,y)=>(x.added||0)-(y.added||0)).map(w=>[w.w,w.tr,setOf(w)].join('\t')).join('\n');$('#imp').value=txt;navigator.clipboard?.writeText(txt).then(()=>toast('Скопировано — можно вставить в таблицу'),()=>toast('Текст в поле выше — скопируй его вручную'));return}
 });
